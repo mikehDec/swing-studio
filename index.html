@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="2026.12.17-4">
+<meta name="app-version" content="2026.12.17-5">
 <meta http-equiv="Cache-Control" content="no-cache">
 <style>
 /* boot screen: painted first, hides every intermediate layout (old tab
@@ -2499,7 +2499,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
  <h1>揮桿工作室<small>SWING STUDIO</small></h1>
  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
  <div class="stage" id="bootStage">載入介面…</div>
- <div class="ver">版本 2026.12.17-4</div>
+ <div class="ver">版本 2026.12.17-5</div>
 </div>
 <script>
 (function(){
@@ -2561,7 +2561,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
    }
    if(!/^https?:$/.test(location.protocol))return;
    var mine=(document.querySelector('meta[name="app-version"]')||{}).content;
-   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy00In0="+Date.now(),{cache:"no-store"})
+   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy01In0K"+Date.now(),{cache:"no-store"})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
      if(!j||!j.version||j.version===mine)return;
@@ -4258,7 +4258,8 @@ function ensureSrcPicker(){
    '<div><div style="color:#c9b18a;font-size:13px;font-weight:800">PIN</div>'+
    '<div class="sp-pin" id="spPin">—</div><p id="spQrSt"></p></div></div>'+
    '<button type="button" class="sp-opt" id="spLocal"><b>這台裝置相機</b>'+
-   '<small>用這台電腦／平板的鏡頭拍。點了這個才會請求相機權限。</small></button>'+
+   '<small>用這台電腦／平板的鏡頭拍。點了這個才會請求相機權限。</small>'+
+   '<span class="sp-st" id="spLocalSt" data-cam-status></span></button>'+
    '<button type="button" class="sp-opt" id="spUpload"><b>上傳影片</b>'+
    '<small>選手機錄好的影片分析（慢動作最準）。</small></button>'+
    '</div></div>';
@@ -4277,12 +4278,18 @@ function ensureSrcPicker(){
     syncSrcPicker();
   });
   $("spLocal").addEventListener("click",function(){
-    var pending=srcPending;srcPending=null;
-    closeSrcPicker(true);
+    var pending=srcPending;
+    var btn=this;btn.disabled=true;
+    setCameraStatus("wait","正在請求這台裝置相機…瀏覽器跳出權限詢問時請按「允許」。");
     startCamera({explicit:true,portrait:true,
       context:pending?pending.context:"",
-      onReady:function(){finishSourceReady("local",pending);},
+      onReady:function(){
+        btn.disabled=false;srcPending=null;closeSrcPicker(true);
+        finishSourceReady("local",pending);},
       onError:function(hint){
+        btn.disabled=false;
+        /* stay open: the error and the other sources are the next step */
+        setCameraStatus("bad",hint+" 也可以改連手機相機或上傳影片。");
         if(pending&&pending.onError)pending.onError(hint);
       }});
   });
@@ -4460,6 +4467,30 @@ $("btnCamOff").addEventListener("click",function(){
     ?"這台裝置鏡頭已關閉，改用已連接的手機影像。這次分析仍保留。"
     :"鏡頭已關閉。這次分析仍保留，可到「紀錄」下載。");
 });
+function setCameraStatus(kind,text){
+  window.__camStatus={kind:kind,text:text,at:Date.now()};
+  document.querySelectorAll("[data-cam-status]").forEach(function(el){
+    el.textContent=text;
+    el.className=(el.className||"").replace(/\bcam-(wait|ok|bad)\b/g,"").trim()+
+      " cam-"+kind;
+    el.hidden=false;
+  });
+  try{document.dispatchEvent(new CustomEvent("camera-status",
+    {detail:window.__camStatus}));}catch(e){}
+}
+window.setCameraStatus=setCameraStatus;
+function cameraErrorHint(err){
+  var name=err&&err.name||"";
+  if(name==="NotAllowedError"||name==="SecurityError")
+    return "相機權限被拒絕。下一步：點瀏覽器網址列的相機圖示，把這個網站改成「允許」後再按一次；或改連手機相機／上傳影片。";
+  if(name==="NotFoundError"||name==="OverconstrainedError")
+    return "找不到可用的相機。下一步：確認這台裝置有鏡頭且沒有被系統停用，再按一次；或改連手機相機／上傳影片。";
+  if(name==="NotReadableError"||name==="AbortError")
+    return "相機被其他 App 或分頁占用。下一步：關閉正在用鏡頭的會議／相機 App 和其他分頁，再按一次；或改連手機相機／上傳影片。";
+  if(!window.isSecureContext)
+    return "這個連結不是安全連線（https），瀏覽器不給相機。下一步：用正式 https 連結開啟，或改連手機相機／上傳影片。";
+  return "無法開啟相機（"+(name||"原因不明")+"）。下一步：重新整理後再試，或改連手機相機／上傳影片。";
+}
 function startCamera(opts){
   opts=opts||{};
   if(!opts.explicit&&!isGuestPhone()&&!isPhoneSelf()){
@@ -4471,11 +4502,15 @@ function startCamera(opts){
   }
   initPose(); applySetup();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    var noCam="此瀏覽器不支援開啟鏡頭。請改用新版 Chrome / Safari，並用 https 連結開啟；或改走「上傳影片分析」。";
+    var noCam=window.isSecureContext
+      ?"此瀏覽器不支援開啟鏡頭。下一步：改用新版 Chrome / Safari，或改連手機相機／上傳影片。"
+      :"這個連結不是安全連線（https），瀏覽器不給相機。下一步：用正式 https 連結開啟，或改連手機相機／上傳影片。";
+    setCameraStatus("bad",noCam);
     msg($("camMsg"),"<b>"+noCam+"</b>","bad");
     if(opts.onError)opts.onError(noCam);
     return;
   }
+  setCameraStatus("wait","正在請求相機…瀏覽器跳出權限詢問時請按「允許」，畫面會直接出現在掃描框裡。");
   stopCameraStream();
   /* portrait-first: a phone camera shoots upright so the whole body
      fits head-to-toe; landscape only when the device itself is sideways */
@@ -4485,9 +4520,27 @@ function startCamera(opts){
       aspectRatio:{ideal:9/16},frameRate:{ideal:60,max:60}}
     :{facingMode:{ideal:state.facing},width:{ideal:1280},height:{ideal:720},
       frameRate:{ideal:60,max:60}};
-  navigator.mediaDevices.getUserMedia({
-    video:vConstraints,audio:false
-  }).then(function(stream){
+  /* constraint fallback: strict portrait -> plain video -> other facing.
+     Permission denial stops immediately (no re-prompt loop). */
+  var attempts=[vConstraints,{facingMode:{ideal:state.facing}},true,
+    {facingMode:state.facing==="environment"?"user":"environment"}];
+  var requestSeq=(window.__camRequestSeq=(window.__camRequestSeq||0)+1);
+  var waitTimer=setTimeout(function(){
+    if(window.__camRequestSeq===requestSeq&&!state.stream)
+      setCameraStatus("wait","還在等相機回應…如果瀏覽器有跳權限詢問請按「允許」；沒有跳出時，檢查網址列相機圖示是否被封鎖，或改連手機相機。");
+  },9000);
+  (function tryConstraints(i){
+    navigator.mediaDevices.getUserMedia({video:attempts[i],audio:false})
+    .then(function(stream){clearTimeout(waitTimer);onStream(stream);})
+    .catch(function(err){
+      var name=err&&err.name||"";
+      var retryable=name==="OverconstrainedError"||name==="NotFoundError"||
+        name==="NotReadableError"||name==="AbortError";
+      if(retryable&&i<attempts.length-1){tryConstraints(i+1);return;}
+      clearTimeout(waitTimer);onError(err);
+    });
+  })(0);
+  function onStream(stream){
     var track=stream.getVideoTracks()[0];
     var st=track&&track.getSettings?track.getSettings():{};
     window.__camSettings=st;
@@ -4523,11 +4576,14 @@ function startCamera(opts){
     msg($("camMsg"),"鏡頭已開啟（"+(state.facing==="environment"?"後鏡頭":"前鏡頭")+
       (st.width?" · 實際速度 "+st.width+"×"+st.height+(st.frameRate?" · "+Math.round(st.frameRate)+" 格/秒":""):"")+
       "）。即時畫面速度依手機和瀏覽器而定；想要慢動作分析，請用手機慢動作錄影後上傳。");
-  }).catch(function(err){
-    var hint=(err&&err.name==="NotAllowedError")
-      ?"鏡頭權限被拒絕。請在瀏覽器設定允許這個網站使用相機後再試；也可以先用手機錄影，再上傳分析。"
-      :"無法開啟鏡頭（"+esc(err&&err.name||"原因不明")+"）。請確認沒有其他 App 正在用鏡頭，或改用上傳影片分析。";
+    setCameraStatus("ok","相機已開啟，即時預覽在掃描框裡。站到框線中央、全身入鏡就可以開始。");
+    if(window.__reportTest&&window.__reportTest.syncLiveStages)
+      try{window.__reportTest.syncLiveStages();}catch(e){}
+  }
+  function onError(err){
+    var hint=cameraErrorHint(err);
     window.__camError=hint;
+    setCameraStatus("bad",hint);
     msg($("camMsg"),"<b>"+hint+"</b>","bad");
     if(state.conn&&state.conn.role==="guest"&&
        (state.conn.phase==="joined"||state.conn.phase==="calling")){
@@ -4546,7 +4602,7 @@ function startCamera(opts){
     }
     updateSourceBanners();
     if(opts.onError)opts.onError(hint);
-  });
+  }
 }
 function stopCameraStream(){
   var local=state.stream;
@@ -17142,7 +17198,7 @@ window.Course18={open:openLobby,start:startHole,state:C,holes:HOLES};
 })();
 </script>
 <script>
-/* ===== Stability + OpenCap-style 3D + guided capture (v2026.12.17-4) =====
+/* ===== Stability + OpenCap-style 3D + guided capture (v2026.12.17-5) =====
    Connection: heartbeat, slot-hold auto-reconnect (same PIN), ICE
    restart/grace, adaptive bitrate, quality indicators, wake lock and
    background/foreground recovery.
@@ -17914,7 +17970,7 @@ window.captureChecks=function(lm,view,prevLm){
   score:Math.round(okN/list.length*100),bodyH:bodyH,hipX:hipX};
 };
 var cap={step:"front",running:false,timer:null,stableSince:0,
- prevLm:null,samples:[],demo:false,demoLm:null,quality:null};
+ prevLm:null,samples:[],demo:false,demoLm:null,quality:null,awaiting:null};
 state.captureScan=state.captureScan||{front:null,side:null};
 function capLandmarks(){
  if(cap.demo)return cap.demoLm;
@@ -18030,18 +18086,34 @@ function finishCapStep(){
     "（"+esc(r.grade.label)+"）";}).join("；")+"</p>";
  clog("體態擷取"+name+"完成：站姿 "+scan.score+" 分，擷取品質 "+quality);
  if(cap.step==="front"){
-  $("capStatus").textContent="正面完成。接著側面：轉 90° 站好，系統會自動擷取。";
   setCapStep("side");
-  if(cap.demo)setTimeout(function(){startCap(true);},600);
-  else startCap(false);
+  if(cap.demo){
+   /* demo pauses on the side guidance until the user confirms */
+   cap.awaiting="side";cap.demoLm=demoLmFor("side");
+   var chk=captureChecks(cap.demoLm,"side",null);
+   drawCapGuide(cap.demoLm,chk);renderCapChecks(chk);
+   $("capGuide").textContent="側面站位引導：轉 90° 側對鏡頭、雙肩重疊、自然站好。看懂站位後按下方按鈕，示範才會擷取側面。";
+   $("capStatus").textContent="正面示範完成，停在側面引導。確認站位後按「確認側面站位，擷取示範」。";
+   $("btnCapStart").textContent="確認側面站位，擷取示範";
+  }else{
+   $("capStatus").textContent="正面完成。接著側面：轉 90° 站好，系統會自動擷取。";
+   startCap(false);
+  }
+ }else if(cap.demo){
+  /* stay on the side result; TPI only after explicit confirmation */
+  cap.awaiting="done";
+  $("capGuide").textContent="側面擷取完成。確認上方結果後，再前往 TPI 篩檢逐項。";
+  $("capStatus").innerHTML="<b>正＋側示範擷取完成。</b>停在這裡確認結果，按「確認完成，前往 TPI 篩檢」才會往下。";
+  $("btnCapStart").textContent="確認完成，前往 TPI 篩檢";
  }else{
   $("capStatus").innerHTML="<b>正＋側擷取完成。</b>往下做 TPI 篩檢逐項，"+
    "最後按「產生篩檢報告」會合併體態結果。";
-  var wasDemo=cap.demo;
   setCapStep("tpi");
   cap.demo=false;
+  var fold=document.getElementById("tpiFold");
+  if(fold)fold.open=true;
   var tpi=$("tpiCard");
-  if(tpi&&!wasDemo)tpi.scrollIntoView({behavior:"smooth",block:"start"});
+  if(tpi)tpi.scrollIntoView({behavior:"smooth",block:"start"});
  }
 }
 function stopCap(){
@@ -18050,23 +18122,24 @@ function stopCap(){
  var cd=$("capCount");if(cd)cd.hidden=true;
  var manual=$("btnCapManual");if(manual)manual.disabled=true;
 }
+function demoLmFor(step){
+ var lm=step==="front"
+  ?synthLandmarks({shRot:2,hipRot:1,handX:0.5,handY:0.58,lean:0.01,
+    shTilt:0.018,pelvisTilt:0.010,kneeBend:0.005})
+  :synthLandmarks({shRot:82,hipRot:80,handX:0.52,handY:0.58,lean:0.03,
+    kneeBend:0.01});
+ if(step==="side"){ /* collapse shoulder width like a true side view */
+  lm[11].x=0.495;lm[12].x=0.525;lm[23].x=0.49;lm[24].x=0.52;
+  lm[27].x=0.47;lm[28].x=0.53;
+ }
+ return lm;
+}
 function startCap(demo){
  if(cap.step==="tpi")setCapStep("front");
+ cap.awaiting=null;
  cap.demo=!!demo;cap.running=true;cap.samples=[];cap.prevLm=null;
  cap.stableSince=0;
- if(demo){
-  cap.demoLm=cap.step==="front"
-   ?synthLandmarks({shRot:2,hipRot:1,handX:0.5,handY:0.58,lean:0.01,
-     shTilt:0.018,pelvisTilt:0.010,kneeBend:0.005})
-   :synthLandmarks({shRot:82,hipRot:80,handX:0.52,handY:0.58,lean:0.03,
-     kneeBend:0.01});
-  /* side demo: collapse shoulder width like a true side view */
-  if(cap.step==="side"){
-   cap.demoLm[11].x=0.495;cap.demoLm[12].x=0.525;
-   cap.demoLm[23].x=0.49;cap.demoLm[24].x=0.52;
-   cap.demoLm[27].x=0.47;cap.demoLm[28].x=0.53;
-  }
- }
+ if(demo)cap.demoLm=demoLmFor(cap.step);
  var manual=$("btnCapManual");if(manual)manual.disabled=false;
  $("capStatus").textContent=demo?
   "示範擷取中（合成骨架）：對齊檢查通過後自動擷取…":
@@ -18106,6 +18179,15 @@ function startCap(demo){
  },160);
 }
 if($("btnCapStart"))$("btnCapStart").addEventListener("click",function(){
+ if(cap.awaiting==="side"){startCap(true);return;}
+ if(cap.awaiting==="done"){
+  cap.awaiting=null;cap.demo=false;setCapStep("tpi");
+  $("capStatus").innerHTML="<b>正＋側擷取完成。</b>往下做 TPI 篩檢逐項，"+
+   "最後按「產生篩檢報告」會合併體態結果。";
+  var fold=document.getElementById("tpiFold");
+  if(fold){fold.open=true;fold.scrollIntoView({behavior:"smooth",block:"start"});}
+  return;
+ }
  requestVideoSource("體態擷取",function(){startCap(false);},
   {onError:function(hint){$("capStatus").textContent=hint;}});
 });
@@ -18125,7 +18207,7 @@ if($("btnCapDemo"))$("btnCapDemo").addEventListener("click",function(){
  startCap(true);
 });
 if($("btnCapReset"))$("btnCapReset").addEventListener("click",function(){
- stopCap();cap.demo=false;
+ stopCap();cap.demo=false;cap.awaiting=null;
  state.captureScan={front:null,side:null};
  $("capOut").innerHTML="";
  $("capStatus").textContent="尚未開始。對齊進度滿了會自動擷取 3 秒站姿。";
@@ -18733,5 +18815,320 @@ window.__reportTest={buildFullReport:buildFullReport,
 })();
 </script>
 
+<style>
+/* ===== QC: scan-first BODY SCAN / 3D, folded lists, source overlay ===== */
+.scan-hide{display:none!important}
+.scan-fold{display:none;border:1px solid rgba(255,233,201,.2);border-radius:16px;
+ padding:6px 16px;margin:12px 0;background:rgba(255,255,255,.025)}
+body[data-ux="app"][data-app="body"] #tpiFold,
+body[data-ux="app"][data-app="body"] #bodyFold,
+body[data-ux="app"][data-app="3d"] #fold3dAdvanced{display:block}
+.scan-fold>summary{cursor:pointer;font-weight:900;font-size:17px;min-height:52px;
+ display:flex;align-items:center;gap:10px;color:#ffe9c9}
+.scan-fold>summary small{color:var(--muted);font-weight:700;font-size:13.5px}
+.scan-fold .card{margin:8px 0 14px}
+body[data-ux="app"][data-app="body"] #panel-golf,
+body[data-ux="app"][data-app="3d"] #panel-golf{padding-top:8px}
+#captureCard.scan-hero,#card3d.scan-hero{padding:14px 16px 16px;margin:0 0 4px}
+#captureCard.scan-hero>h2,#card3d.scan-hero>h2{margin:0 0 8px;font-size:24px}
+#captureCard .cap-steps{margin:4px 0 10px}
+#captureCard .cap-wrap{grid-template-columns:minmax(320px,500px) minmax(0,1fr);
+ align-items:start}
+#captureCard .cap-stage{width:100%;max-height:none;height:min(74dvh,780px);
+ aspect-ratio:auto;border:1.5px solid rgba(255,180,90,.65);border-radius:18px}
+#capGuide{font-size:20px!important;line-height:1.55}
+.scan3d-grid{display:grid;gap:16px;grid-template-columns:minmax(320px,500px) minmax(0,1fr);
+ align-items:start}
+.scan3d-grid .live-stage{margin:0;flex-wrap:nowrap}
+.scan3d-grid .live-stage .ls-win{flex:1 1 0;width:auto;min-width:0;
+ height:min(74dvh,780px);max-height:none;aspect-ratio:auto;border-radius:18px}
+.scan3d-grid .live-stage .ls-empty{flex:1 1 auto}
+#card3d #canvas3dPro{width:100%!important;max-height:52dvh}
+.live-stage .ls-empty.scan-empty{position:relative;overflow:hidden;text-align:left;
+ height:min(74dvh,780px);border:1.5px solid rgba(255,180,90,.65);
+ background:radial-gradient(90% 70% at 50% 18%,#16324a 0%,#0a141f 62%);
+ display:flex;flex-direction:column;justify-content:flex-end;padding:14px}
+.scan-guide{position:absolute;inset:0;pointer-events:none;z-index:3}
+.scan-guide .scan-frame{position:absolute;inset:4% 16% 5%;border:2.5px dashed rgba(251,191,36,.9);
+ border-radius:14px}
+.scan-guide .scan-frame::before,.scan-guide .scan-frame::after{content:"";
+ position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:rgba(125,150,171,.45)}
+.scan-guide .scan-frame::after{left:0;right:0;top:auto;bottom:7%;width:auto;height:1.5px}
+.scan-guide svg{position:absolute;left:50%;top:7%;height:82%;transform:translateX(-50%);
+ opacity:.55}
+.scan-guide .scan-pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);
+ white-space:nowrap;background:rgba(5,10,14,.82);color:#ffd9a0;border:1px solid rgba(255,205,140,.55);
+ border-radius:999px;padding:7px 14px;font-size:13.5px;font-weight:900}
+.ls-win.has-video .scan-guide svg{display:none}
+.ls-win .ls-label{z-index:4}
+.scan-source{position:relative;z-index:5;background:rgba(8,12,16,.9);
+ border:1px solid rgba(255,205,140,.5);border-radius:16px;padding:14px;
+ backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.scan-source b{display:block;color:#fff;font-size:18px;margin-bottom:4px}
+.scan-source p{margin:0 0 10px;color:#e8d5b5;font-size:14px;line-height:1.55}
+.scan-source .scan-btns{display:grid;gap:8px}
+.scan-source button{min-height:52px;border-radius:13px;border:1.5px solid rgba(255,205,140,.55);
+ background:rgba(255,255,255,.06);color:#fff;font-weight:900;font-size:16px;padding:10px 14px;text-align:left}
+.scan-source button small{display:block;color:#d8c49c;font-size:13px;font-weight:700;margin-top:2px}
+.scan-source button.primary{background:linear-gradient(180deg,#ff9a3d,#f2761b);
+ border-color:transparent;color:#1c1206}
+.scan-source button.primary small{color:#4a2a08}
+.scan-source button:disabled{opacity:.55}
+[data-cam-status]{display:block;margin-top:10px;font-size:14.5px;font-weight:800;line-height:1.6;color:#ffd9a0}
+[data-cam-status].cam-ok{color:#86efac}
+[data-cam-status].cam-bad{color:#fca5a5}
+[data-cam-status].cam-wait{color:#fcd34d}
+#capSourceOverlay{position:absolute;left:12px;right:12px;bottom:12px;z-index:6}
+#capSourceOverlay[hidden]{display:none!important}
+@media(max-width:760px){
+ #captureCard .cap-wrap,.scan3d-grid{grid-template-columns:minmax(0,1fr)}
+ #captureCard .cap-stage{height:56dvh;min-height:420px}
+ .scan3d-grid .live-stage .ls-win,.live-stage .ls-empty.scan-empty{
+  height:56dvh;min-height:420px}
+ #captureCard.scan-hero>h2,#card3d.scan-hero>h2{font-size:21px}
+ .scan-source button{min-height:50px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.scan-source{backdrop-filter:none}}
+</style>
+<script>
+/* ===== QC layer: scan-first entry, source overlay, state consistency ===== */
+(function(){
+"use strict";
+function q(sel,root){return (root||document).querySelector(sel);}
+function qa(sel,root){return Array.prototype.slice.call((root||document).querySelectorAll(sel));}
+var panel=$("panel-golf");
+if(!panel)return;
+
+/* ---------- fold secondary lists; scan card first ---------- */
+function wrapFold(card,id,label,sub){
+ if(!card||$(id))return $(id);
+ var d=document.createElement("details");
+ d.className="scan-fold";d.id=id;
+ d.innerHTML="<summary>"+label+"<small>"+sub+"</small></summary>";
+ panel.appendChild(d);d.appendChild(card);return d;
+}
+var capture=$("captureCard"),tpi=$("tpiCard");
+var bodyRecord=qa("#panel-golf>.card").filter(function(c){
+ var h=c.querySelector("h2");
+ return h&&h.textContent.indexOf("身體評估 →")>=0;})[0];
+var card3d=$("canvas3dPro")?$("canvas3dPro").closest(".card"):null;
+if(card3d)card3d.id="card3d";
+if(capture){
+ capture.classList.add("scan-hero");
+ var ch=capture.querySelector("h2");
+ if(ch)ch.textContent="鏡頭掃描 · 正面到側面";
+ qa(":scope > p,:scope > .src-bar,:scope > .live-stage",capture)
+  .forEach(function(el){el.classList.add("scan-hide");});
+ panel.appendChild(capture);
+}
+wrapFold(tpi,"tpiFold","TPI 篩檢與完整報告","掃描完成後展開逐項");
+wrapFold(bodyRecord,"bodyFold","身體紀錄與測驗清單","姿勢、活動度、平衡與體能");
+if(card3d){
+ card3d.classList.add("scan-hero");
+ var h3=card3d.querySelector("h2");
+ if(h3)h3.textContent="3D 鏡頭掃描 · 骨架對齊";
+ qa(":scope > p,:scope > .src-bar",card3d)
+  .forEach(function(el){el.classList.add("scan-hide");});
+ var grid=document.createElement("div");grid.className="scan3d-grid";
+ var left=document.createElement("div"),right=document.createElement("div");
+ grid.appendChild(left);grid.appendChild(right);
+ if(h3&&h3.nextSibling)card3d.insertBefore(grid,h3.nextSibling);
+ else card3d.appendChild(grid);
+ var stage=q("[data-live-stage='3d']",card3d);
+ if(stage)left.appendChild(stage);
+ var viewBtn=q("[data-viewpro]",card3d);
+ var playBtn=$("btn3dPlay"),analyzeBtn=$("btn3dAnalyze");
+ [$("canvas3dPro"),viewBtn?viewBtn.closest(".btnrow"):null,
+  q(".sliderrow",card3d),playBtn?playBtn.closest(".btnrow"):null,
+  analyzeBtn?analyzeBtn.closest(".btnrow"):null,$("out3d")]
+  .forEach(function(el){if(el)right.appendChild(el);});
+ var rest=qa(":scope > *",card3d).filter(function(el){
+  return el!==h3&&el!==grid&&!el.classList.contains("scan-hide");});
+ if(rest.length&&!$("fold3dAdvanced")){
+  var d=document.createElement("details");
+  d.className="scan-fold";d.id="fold3dAdvanced";
+  d.innerHTML="<summary>圖表、雙機校正與進階設定<small>需要時再展開</small></summary>";
+  card3d.appendChild(d);
+  rest.forEach(function(el){d.appendChild(el);});
+ }
+ panel.appendChild(card3d);
+}
+
+/* ---------- scan guide + source overlay ---------- */
+function guideHtml(label){
+ return '<div class="scan-guide" aria-hidden="true"><div class="scan-frame"></div>'+
+  '<svg viewBox="0 0 120 320" fill="none" stroke="#9fc3d8" stroke-width="4" stroke-linecap="round">'+
+  '<circle cx="60" cy="34" r="20"/><path d="M60 54v92M22 82h76M60 146L36 292M60 146l24 146"/></svg>'+
+  '<span class="scan-pill">'+label+'</span></div>';
+}
+function sourceHtml(context){
+ var st=window.__camStatus;
+ return '<div class="scan-source"><b>選擇掃描來源</b>'+
+  '<p>已連手機會直接顯示手機影像；未連先選來源，影像會出現在這個掃描框裡。</p>'+
+  '<div class="scan-btns">'+
+  '<button type="button" class="primary" data-scan-source="phone" data-context="'+context+'">連接手機相機（推薦）<small>掃 QR 連後方／正面手機，直向拍全身</small></button>'+
+  '<button type="button" data-scan-source="local" data-context="'+context+'">這台裝置相機<small>點了才請求這台電腦／平板的相機權限</small></button>'+
+  '<button type="button" data-scan-source="upload" data-context="'+context+'">上傳影片<small>用錄好的正面／側面或揮桿影片分析</small></button>'+
+  '</div><span data-cam-status class="cam-'+(st?st.kind:"wait")+'">'+
+  esc(st?st.text:"尚未開啟影像。選一個來源開始掃描。")+'</span></div>';
+}
+function enhance(){
+ var link=$("uxBodyLink"),fold=$("bodyFold");
+ if(link&&fold&&link.parentNode!==fold)fold.appendChild(link);
+ qa(".live-stage .ls-win").forEach(function(w){
+  if(!q(".scan-guide",w))
+   w.insertAdjacentHTML("beforeend",guideHtml("站位框線 · 全身入鏡 · 骨架對齊"));
+ });
+ qa(".live-stage .ls-empty").forEach(function(empty){
+  if(empty.dataset.scanEnhanced)return;
+  empty.dataset.scanEnhanced="1";empty.classList.add("scan-empty");
+  var stage=empty.closest("[data-live-stage]");
+  var kind=stage?stage.dataset.liveStage:"body";
+  empty.innerHTML=guideHtml(kind==="3d"?"3D 掃描框 · 全身入鏡":"掃描框 · 正面站位")+
+   sourceHtml(kind==="3d"?"3D 動作分析":"體態擷取");
+ });
+ updateCapOverlay();
+}
+function capHasStream(){
+ var v=$("capVideo");
+ return !!(v&&v.srcObject&&(v.videoWidth>0||v.readyState>=2));
+}
+function updateCapOverlay(){
+ var stage=q("#captureCard .cap-stage");if(!stage)return;
+ var ov=$("capSourceOverlay");
+ if(!ov){
+  ov=document.createElement("div");ov.id="capSourceOverlay";
+  stage.appendChild(ov);
+ }
+ var status=($("capStatus")||{}).textContent||"";
+ var demoBusy=/示範|擷取中|對齊了|確認側面|確認完成/.test(status)&&
+  !/尚未開始/.test(status);
+ if(capHasStream()||demoBusy){ov.hidden=true;return;}
+ ov.hidden=false;
+ var phoneWait=typeof phoneConnected==="function"&&phoneConnected();
+ var key=phoneWait?"phone-wait":"choose";
+ if(ov.dataset.key!==key){
+  ov.dataset.key=key;
+  ov.innerHTML=phoneWait
+   ?'<div class="scan-source"><b>手機已連接 · 等待影像</b>'+
+    '<p>手機相機開好後，影像會直接出現在掃描框裡，不會開啟這台電腦的相機。</p>'+
+    '<div class="scan-btns"><button type="button" data-scan-source="phone" data-context="體態擷取">查看連接 QR / PIN</button></div>'+
+    '<span data-cam-status class="cam-wait">等待手機影像傳進來…</span></div>'
+   :sourceHtml("體態擷取");
+ }
+}
+document.addEventListener("click",function(e){
+ var b=e.target&&e.target.closest?e.target.closest("[data-scan-source]"):null;
+ if(!b)return;
+ var kind=b.dataset.scanSource,context=b.dataset.context||"開啟相機";
+ if(kind==="phone"){
+  requestVideoSource(context,function(){
+   setCameraStatus("ok","手機影像已連上，掃描框裡就是即時畫面。站到框線中央就可以開始。");
+   if(window.__reportTest)window.__reportTest.syncLiveStages();
+   enhance();
+  },{forcePicker:true,onError:function(hint){setCameraStatus("bad",hint);}});
+ }else if(kind==="local"){
+  b.disabled=true;
+  setCameraStatus("wait","正在請求這台裝置相機…瀏覽器跳出權限詢問時請按「允許」。");
+  startCamera({explicit:true,portrait:true,context:context,
+   onReady:function(){
+    b.disabled=false;
+    setCameraStatus("ok","相機已開啟，即時預覽在掃描框裡。站到框線中央、全身入鏡就可以開始。");
+    if(window.__reportTest)window.__reportTest.syncLiveStages();
+    setTimeout(enhance,350);
+   },
+   onError:function(hint){b.disabled=false;setCameraStatus("bad",hint);enhance();}});
+ }else if(kind==="upload"){
+  state.videoSource="file";switchTab("analyze");
+  msg($("analyzeMsg"),"上傳影片後按「開始分析」，分析完再回"+esc(context)+"用這段影片的記錄計算。");
+  if($("btnPick"))$("btnPick").click();
+  updateSourceBanners();
+ }
+});
+setInterval(function(){
+ if(window.__reportTest&&window.__reportTest.syncLiveStages)
+  window.__reportTest.syncLiveStages();
+ enhance();
+},650);
+enhance();
+
+/* entering BODY SCAN / 3D always starts at the scan frame */
+function scrollScanTop(){
+ setTimeout(function(){
+  panel.scrollTop=0;
+  if(window.__reportTest)window.__reportTest.syncLiveStages();
+  enhance();
+ },90);
+}
+document.addEventListener("click",function(e){
+ var b=e.target&&e.target.closest?e.target.closest(
+  "[data-actgo='body'],[data-actgo='motion3d'],[data-uxgo='body'],"+
+  "[data-uxgo='3d'],[data-tpsgo='body'],[data-tpsgo='3d']"):null;
+ if(b)scrollScanTop();
+},true);
+if(window.MutationObserver){
+ var lastApp=document.body.dataset.app||"";
+ new MutationObserver(function(){
+  var app=document.body.dataset.app||"";
+  if(app!==lastApp&&(app==="body"||app==="3d"))scrollScanTop();
+  lastApp=app;
+ }).observe(document.body,{attributes:true,attributeFilter:["data-app"]});
+}
+
+/* ---------- practice state consistency across refresh ---------- */
+var interacted=false;
+["pointerdown","keydown"].forEach(function(ev){
+ document.addEventListener(ev,function(){interacted=true;},{capture:true,once:true});
+});
+["simClub","simClubSpeed","simLaunch","simDir","simSpin","simSideSpin",
+ "simWind","simWindDir","simTarget","simSource","simChallenge","simTime",
+ "rangeClub","rangeTarget","uxTarget"].forEach(function(id){
+  var el=$(id);if(el)el.setAttribute("autocomplete","off");
+ });
+if($("simClub"))$("simClub").addEventListener("change",function(){
+ state.__selectedClub=this.value;
+});
+function resetPracticeDefaults(){
+ if((state.shots||[]).length)return;
+ var club=$("simClub");
+ if(club&&club.value!=="driver"){
+  club.value="driver";club.dispatchEvent(new Event("change",{bubbles:true}));
+ }
+ var vals={simClub:"driver",rangeClub:"driver",simTarget:"150",
+  uxTarget:"150",rangeTarget:"150",simClubSpeed:"145",simLaunch:"13",
+  simDir:"0",simSpin:"2800",simSideSpin:"0",simWind:"0",
+  simWindDir:"180",simSource:"assumed",simChallenge:"free",simTime:"day"};
+ Object.keys(vals).forEach(function(id){
+  var el=$(id);if(el)el.value=vals[id];
+ });
+ state.__selectedClub="driver";
+ if(typeof drawSim==="function")drawSim();
+ if(typeof renderShots==="function")renderShots();
+}
+resetPracticeDefaults();
+window.addEventListener("load",function(){
+ /* browser form restoration can resurrect last round's sliders after
+    scripts run; a fresh load with no shots resets as one consistent set */
+ if(!interacted)resetPracticeDefaults();
+});
+window.addEventListener("pageshow",function(e){
+ if(e.persisted){
+  var shots=state.shots||[];
+  var club=state.__selectedClub||
+   (shots.length?shots[shots.length-1].club:null)||
+   ($("simClub")&&$("simClub").value)||"driver";
+  ["simClub","rangeClub"].forEach(function(id){
+   var el=$(id);if(el)el.value=club;
+  });
+  state.__selectedClub=club;
+  if(typeof drawSim==="function")drawSim();
+ }else if(!interacted){
+  resetPracticeDefaults();
+ }
+});
+window.__scanQc={enhance:enhance,resetPracticeDefaults:resetPracticeDefaults,
+ updateCapOverlay:updateCapOverlay};
+})();
+</script>
 </body>
 </html>
