@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="2026.12.17-16">
+<meta name="app-version" content="2026.12.17-17">
 <meta http-equiv="Cache-Control" content="no-cache">
 <style>
 /* boot screen: painted first, hides every intermediate layout (old tab
@@ -16,24 +16,23 @@ body.booting>*:not(#bootScreen){visibility:hidden!important}
  color:#f5e9d6;font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;
  transition:opacity .55s ease;opacity:1}
 #bootScreen.done{opacity:0;pointer-events:none}
-/* 動了嗎？ wordmark, as on dong-le-ma: no frame, no tile. Steel-blue 動
-   leaning right, its 力 drawn as a running figure (dot head, swinging arm,
-   striding legs); 了嗎 black, white on dark backgrounds; steel-blue ？;
-   short steel-blue rule centred underneath. */
+/* 動了嗎？ wordmark, redrawn from the original brand mark: orange 動
+   leaning right, bold 重 strokes, its 力 a running figure (round head,
+   raised arm, striding legs); 了嗎 white, black on light; orange ？.
+   Hand-drawn paths, not a font glyph, so it never reads as another
+   character at a distance. */
 .dlm-logo{display:block;height:36px;width:auto;flex:none}
 .dlm-logo text{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-weight:900}
-/* steel blue lifted for dark backgrounds so 動 stays legible at footer
-   size; on-light keeps the original dong-le-ma steel blue */
-.dlm-logo .b{fill:#74a8da}
+.dlm-logo .b{fill:#f6a609}
+.dlm-logo .h{fill:#fb8c00}
 .dlm-logo .i{fill:#fff}
-.dlm-logo .s{fill:none;stroke:#74a8da;stroke-width:10.5;stroke-linecap:round;stroke-linejoin:round}
-.dlm-logo.on-light .b{fill:#3a6086}
+.dlm-logo .s{fill:none;stroke:#f6a609;stroke-linecap:butt;stroke-linejoin:miter}
+.dlm-logo .s.a{stroke-linejoin:round}
 .dlm-logo.on-light .i{fill:#17191c}
-.dlm-logo.on-light .s{stroke:#3a6086}
 .brand-stack{display:flex;flex-direction:column;align-items:center;gap:4px}
 #bootScreen h1{margin:0;line-height:1.2}
 #bootScreen .dlm-logo{height:clamp(84px,16vw,118px);margin:0 auto}
-#bootScreen h1 small{display:block;font-size:13px;letter-spacing:.34em;color:#a9c8e4;
+#bootScreen h1 small{display:block;font-size:13px;letter-spacing:.34em;color:#f0c475;
  font-family:"Barlow",system-ui,sans-serif;margin-top:12px;font-weight:700;text-align:center}
 #brandCapsule .dlm-logo{height:30px}
 .tps-brand .dlm-logo{height:44px}
@@ -53,7 +52,7 @@ body.booting>*:not(#bootScreen){visibility:hidden!important}
  #bootScreen .bar i{transition:none}}
 </style>
 <noscript><style>#bootScreen{display:none}body.booting>*{visibility:visible!important}</style></noscript>
-<link rel="icon" href="data:,">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 112'%3E%3Crect width='112' height='112' rx='24' fill='%23171006'/%3E%3Cg transform='translate(7 9) scale(0.98)'%3E%3Cpath fill='%23f6a609' fill-rule='evenodd' d='M20.5 12.2 50 8.6 52 12.6 21.8 16.4ZM34.2 13.5 39.2 13 34.5 59.5 29 59.8ZM18.6 20.8 52.8 20.2 52 24.8 18 25.4ZM20 28.6 49.6 28.6 47.2 48.6 17.6 48.6ZM23.8 33 31.2 33 30.8 37.8 23.4 37.8ZM36.8 33 44.2 33 43.8 37.8 36.4 37.8ZM23.2 40.8 30.6 40.8 30.2 45.4 22.8 45.4ZM36.2 40.8 43.6 40.8 43.2 45.4 35.8 45.4ZM16.4 51.6 46.4 51.2 45.6 55.8 15.6 56.2ZM12.6 59.8 41.8 56.8 38.2 62.2 13.2 64.8ZM58.7 86.8 53.3 83.2 53.8 88.5ZM10.1 92.4 7 87.2 5.1 91.9Z'/%3E%3Cpath fill='none' stroke='%23f6a609' stroke-linejoin='miter' stroke-width='6.4' d='M54 27h10.5L51 53l23 5-18 27'/%3E%3Cpath fill='none' stroke='%23f6a609' stroke-linejoin='miter' stroke-width='6' d='M46.5 58.8 36.8 72.8 8.5 89.8'/%3E%3Cpath fill='none' stroke='%23f6a609' stroke-linejoin='round' stroke-width='4.6' d='M69 34.5Q72 40.2 75.5 40.2L94 26.6'/%3E%3Ccircle fill='%23f6a609' cx='94' cy='26.6' r='2.3'/%3E%3Ccircle fill='%23fb8c00' cx='67.6' cy='12.2' r='6.6'/%3E%3C/g%3E%3C/svg%3E">
 <title>動了嗎？高爾夫模擬器</title>
 <meta name="description" content="用手機相機做揮桿模擬：雙機 3D 動作分析、擊球數據與身體評估報告，練習場與 18 洞球場都能打。">
 <meta name="theme-color" content="#140e05">
@@ -81,20 +80,12 @@ body.booting>*:not(#bootScreen){visibility:hidden!important}
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"></noscript>
 <script>
-/* 動了嗎？ wordmark SVG (styles with boot CSS); "on-light" = black 了嗎 */
-/* geometry matched to the original: 動 taller than the other glyphs
-   (head above the cap line, feet below the baseline), big round head,
-   thick running-figure strokes, 重 only slightly condensed */
+/* 動了嗎？ wordmark SVG (styles with boot CSS); "on-light" = black 了嗎.
+   動 geometry traced from the original orange mark: 動 taller than the
+   other glyphs (head above the cap line, feet below the baseline). */
 window.DLM_LOGO=function(cls){return '<svg class="dlm-logo'+(cls?" "+cls:"")+
- '" viewBox="0 0 320 124" role="img" aria-label="動了嗎？" focusable="false">'+
- '<g aria-hidden="true"><g transform="translate(12 0) skewX(-6)">'+
- '<text class="b" x="0" y="88" font-size="76" transform="scale(.82 1)">重</text>'+
- '<path class="s" d="M92 44 70 64 90 78 74 110M66 68 22 114"/>'+
- '<circle class="b" cx="80" cy="24" r="12"/></g>'+
- '<text class="i" x="112" y="88" font-size="76">了</text>'+
- '<text class="i" x="184" y="88" font-size="76">嗎</text>'+
- '<text class="b" x="260" y="88" font-size="72">？</text>'+
- '<rect class="b" x="157" y="104" width="54" height="6"/></g></svg>';};
+ '" viewBox="0 0 346 112" role="img" aria-label="動了嗎？" focusable="false">'+
+ '<g aria-hidden="true"><g transform="translate(0 -2) scale(1.16)"><path class="b" fill-rule="evenodd" d="M20.5 12.2 50 8.6 52 12.6 21.8 16.4ZM34.2 13.5 39.2 13 34.5 59.5 29 59.8ZM18.6 20.8 52.8 20.2 52 24.8 18 25.4ZM20 28.6 49.6 28.6 47.2 48.6 17.6 48.6ZM23.8 33 31.2 33 30.8 37.8 23.4 37.8ZM36.8 33 44.2 33 43.8 37.8 36.4 37.8ZM23.2 40.8 30.6 40.8 30.2 45.4 22.8 45.4ZM36.2 40.8 43.6 40.8 43.2 45.4 35.8 45.4ZM16.4 51.6 46.4 51.2 45.6 55.8 15.6 56.2ZM12.6 59.8 41.8 56.8 38.2 62.2 13.2 64.8ZM58.7 86.8 53.3 83.2 53.8 88.5ZM10.1 92.4 7 87.2 5.1 91.9Z"/><path class="s" stroke-width="6.4" d="M54 27h10.5L51 53l23 5-18 27"/><path class="s" stroke-width="6" d="M46.5 58.8 36.8 72.8 8.5 89.8"/><path class="s a" stroke-width="4.6" d="M69 34.5Q72 40.2 75.5 40.2L94 26.6"/><circle class="b" cx="94" cy="26.6" r="2.3"/><circle class="h" cx="67.6" cy="12.2" r="6.6"/></g><text class="i" x="120" y="86" font-size="76">了</text><text class="i" x="194" y="86" font-size="76">嗎</text><text class="b" x="268" y="86" font-size="76">？</text></g></svg>';};
 </script>
 <script>
 /* QR join params: read pathname, query AND hash. Public-link redirects may
@@ -2546,10 +2537,10 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
 </head>
 <body class="booting">
 <div id="bootScreen" role="status" aria-label="動了嗎？載入中">
- <h1><svg class="dlm-logo" viewBox="0 0 320 124" role="img" aria-label="動了嗎？" focusable="false"><g aria-hidden="true"><g transform="translate(12 0) skewX(-6)"><text class="b" x="0" y="88" font-size="76" transform="scale(.82 1)">重</text><path class="s" d="M92 44 70 64 90 78 74 110M66 68 22 114"/><circle class="b" cx="80" cy="24" r="12"/></g><text class="i" x="112" y="88" font-size="76">了</text><text class="i" x="184" y="88" font-size="76">嗎</text><text class="b" x="260" y="88" font-size="72">？</text><rect class="b" x="157" y="104" width="54" height="6"/></g></svg><small>GOLF SIMULATOR</small></h1>
+ <h1><svg class="dlm-logo" viewBox="0 0 346 112" role="img" aria-label="動了嗎？" focusable="false"><g aria-hidden="true"><g transform="translate(0 -2) scale(1.16)"><path class="b" fill-rule="evenodd" d="M20.5 12.2 50 8.6 52 12.6 21.8 16.4ZM34.2 13.5 39.2 13 34.5 59.5 29 59.8ZM18.6 20.8 52.8 20.2 52 24.8 18 25.4ZM20 28.6 49.6 28.6 47.2 48.6 17.6 48.6ZM23.8 33 31.2 33 30.8 37.8 23.4 37.8ZM36.8 33 44.2 33 43.8 37.8 36.4 37.8ZM23.2 40.8 30.6 40.8 30.2 45.4 22.8 45.4ZM36.2 40.8 43.6 40.8 43.2 45.4 35.8 45.4ZM16.4 51.6 46.4 51.2 45.6 55.8 15.6 56.2ZM12.6 59.8 41.8 56.8 38.2 62.2 13.2 64.8ZM58.7 86.8 53.3 83.2 53.8 88.5ZM10.1 92.4 7 87.2 5.1 91.9Z"/><path class="s" stroke-width="6.4" d="M54 27h10.5L51 53l23 5-18 27"/><path class="s" stroke-width="6" d="M46.5 58.8 36.8 72.8 8.5 89.8"/><path class="s a" stroke-width="4.6" d="M69 34.5Q72 40.2 75.5 40.2L94 26.6"/><circle class="b" cx="94" cy="26.6" r="2.3"/><circle class="h" cx="67.6" cy="12.2" r="6.6"/></g><text class="i" x="120" y="86" font-size="76">了</text><text class="i" x="194" y="86" font-size="76">嗎</text><text class="b" x="268" y="86" font-size="76">？</text></g></svg><small>GOLF SIMULATOR</small></h1>
  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
  <div class="stage" id="bootStage">載入介面…</div>
- <div class="ver">版本 2026.12.17-16</div>
+ <div class="ver">版本 2026.12.17-17</div>
 </div>
 <script>
 (function(){
@@ -2611,7 +2602,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
    }
    if(!/^https?:$/.test(location.protocol))return;
    var mine=(document.querySelector('meta[name="app-version"]')||{}).content;
-   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy0xNCJ9"+Date.now(),{cache:"no-store"})
+   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy0xNyJ9Cg=="+Date.now(),{cache:"no-store"})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
      if(!j||!j.version||j.version===mine)return;
@@ -20586,19 +20577,37 @@ function downloadReportPng(){
  ctx.fillStyle="#52616e";ctx.font="700 27px 'Noto Sans TC',sans-serif";
  ctx.fillText("骨架估計＋TPI 概念篩檢 · 非醫療診斷 · 非 TPI 官方認證",48,1120);
  /* 動了嗎？ wordmark, same drawing as the SVG logo (light background) */
- (function(){var sc=0.42;ctx.save();ctx.translate(48,1170-88*sc);ctx.scale(sc,sc);
+ (function(){var sc=0.42;ctx.save();ctx.translate(48,1124);ctx.scale(sc,sc);
   ctx.textAlign="left";ctx.font="900 76px 'Noto Sans TC',sans-serif";
-  ctx.save();ctx.translate(12,0);ctx.transform(1,0,-0.105,1,0,0);
-  ctx.fillStyle="#3a6086";ctx.save();ctx.scale(.82,1);ctx.fillText("重",0,88);ctx.restore();
-  ctx.strokeStyle="#3a6086";ctx.lineWidth=10.5;ctx.lineCap="round";ctx.lineJoin="round";
-  ctx.beginPath();ctx.moveTo(92,44);ctx.lineTo(70,64);ctx.lineTo(90,78);
-  ctx.lineTo(74,110);ctx.moveTo(66,68);ctx.lineTo(22,114);ctx.stroke();
-  ctx.beginPath();ctx.arc(80,24,12,0,7);ctx.fill();ctx.restore();
-  ctx.fillStyle="#17191c";ctx.fillText("了",112,88);ctx.fillText("嗎",184,88);
-  ctx.fillStyle="#3a6086";ctx.font="900 72px 'Noto Sans TC',sans-serif";
-  ctx.fillText("？",260,88);ctx.fillRect(157,104,54,6);ctx.restore();
+  ctx.save();ctx.translate(0,-2);ctx.scale(1.16,1.16);
+  ctx.fillStyle="#f6a609";
+  [[20.5,12.2,50,8.6,52,12.6,21.8,16.4],[34.2,13.5,39.2,13,34.5,59.5,29,59.8],
+   [18.6,20.8,52.8,20.2,52,24.8,18,25.4],[16.4,51.6,46.4,51.2,45.6,55.8,15.6,56.2],
+   [12.6,59.8,41.8,56.8,38.2,62.2,13.2,64.8],[58.7,86.8,53.3,83.2,53.8,88.5],
+   [10.1,92.4,7,87.2,5.1,91.9]].forEach(function(q){ctx.beginPath();
+   ctx.moveTo(q[0],q[1]);for(var i=2;i<q.length;i+=2)ctx.lineTo(q[i],q[i+1]);
+   ctx.closePath();ctx.fill();});
+  ctx.beginPath();ctx.moveTo(20,28.6);ctx.lineTo(49.6,28.6);ctx.lineTo(47.2,48.6);
+  ctx.lineTo(17.6,48.6);ctx.closePath();
+  [[23.8,33,31.2,33,30.8,37.8,23.4,37.8],[36.8,33,44.2,33,43.8,37.8,36.4,37.8],
+   [23.2,40.8,30.6,40.8,30.2,45.4,22.8,45.4],[36.2,40.8,43.6,40.8,43.2,45.4,35.8,45.4]
+  ].forEach(function(q){ctx.moveTo(q[0],q[1]);
+   for(var i=2;i<q.length;i+=2)ctx.lineTo(q[i],q[i+1]);ctx.closePath();});
+  ctx.fill("evenodd");
+  ctx.strokeStyle="#f6a609";ctx.lineCap="butt";ctx.lineJoin="miter";
+  ctx.lineWidth=6.4;ctx.beginPath();ctx.moveTo(54,27);ctx.lineTo(64.5,27);
+  ctx.lineTo(51,53);ctx.lineTo(74,58);ctx.lineTo(56,85);ctx.stroke();
+  ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(46.5,58.8);ctx.lineTo(36.8,72.8);
+  ctx.lineTo(8.5,89.8);ctx.stroke();
+  ctx.lineWidth=4.6;ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(69,34.5);
+  ctx.quadraticCurveTo(72,40.2,75.5,40.2);ctx.lineTo(94,26.6);ctx.stroke();
+  ctx.beginPath();ctx.arc(94,26.6,2.3,0,7);ctx.fill();
+  ctx.fillStyle="#fb8c00";ctx.beginPath();ctx.arc(67.6,12.2,6.6,0,7);ctx.fill();
+  ctx.restore();
+  ctx.fillStyle="#17191c";ctx.fillText("了",120,86);ctx.fillText("嗎",194,86);
+  ctx.fillStyle="#f6a609";ctx.fillText("？",268,86);ctx.restore();
   ctx.fillStyle="#52616e";ctx.font="700 27px 'Noto Sans TC',sans-serif";
-  ctx.fillText("高爾夫模擬器",48+320*sc+14,1170);})();
+  ctx.fillText("高爾夫模擬器",48+346*sc+14,1170);})();
  cv.toBlob(function(blob){
   if(!blob)return;
   var a=document.createElement("a");
