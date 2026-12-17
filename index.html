@@ -61,12 +61,16 @@
  }
  var join=!!(session||role==="camera"||/^camera[1-4]$/.test(role));
  window.__joinParams={session:session,role:role,position:position,join:join};
- /* QR payload carries the session three ways: path tail, query and hash. */
+ /* QR payload carries the session as query + hash params. On GitHub Pages
+    that is enough (params survive) and a path tail would 404, so only other
+    hosts (whose redirects strip params) also get the /join-<PIN> path tail. */
  window.__joinUrl=function(base,sess,pos){
   base=String(base||"").split("#")[0].split("?")[0]
     .replace(/\/join-[A-Za-z0-9][A-Za-z0-9-]{3,11}\/?$/,"")
     .replace(/\/$/,"");
   var p="session="+encodeURIComponent(sess)+"&role=camera&position="+(pos||"back");
+  if(/^https?:\/\/[^\/]*\.github\.io(\/|$)/i.test(base))
+   return base+"/?"+p+"#"+p;
   return base+"/join-"+encodeURIComponent(sess)+"?"+p+"#"+p;
  };
  if(join){
@@ -2337,8 +2341,8 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       <button class="ux-secondary" id="uxPcTry" type="button">沒有手機，先試玩</button>
       <details class="ux-share">
         <summary>掃碼連結設定（一般不用改）</summary>
-        <p style="color:var(--muted);font-size:14.5px;line-height:1.6">QR 碼已經使用公開連結，手機掃完會直接開啟，PIN 也會自動填好，一般不用改。改版後要重新分享，手機掃到的才會是最新版；拿到新連結時，把它貼在下面即可。</p>
-        <input id="uxShareUrl" type="url" placeholder="貼上新的公開連結（留空就用現在的）">
+        <p style="color:var(--muted);font-size:14.5px;line-height:1.6">QR 碼預設連到 GitHub Pages（mikehdec.github.io/swing-studio），手機掃完會直接進相機設定，PIN 也會自動填好，一般不用改。要改用其他連結時，把它貼在下面即可。</p>
+        <input id="uxShareUrl" type="url" placeholder="貼上其他連結（留空就用 GitHub Pages 預設）">
         <button class="ux-secondary" id="uxShareApply" type="button">用這個連結更新 QR 碼</button>
       </details>
     </div>
@@ -2551,11 +2555,11 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
 
     <div class="card">
       <h2>讓其他手機加入</h2>
-      <p>QR 碼已經使用公開連結，手機掃完會直接進相機設定，PIN 和位置會自動填好。改版後要重新分享，手機掃到的才會是最新版；拿到新連結時，把它貼在下面即可。</p>
+      <p>QR 碼預設連到 GitHub Pages（mikehdec.github.io/swing-studio），手機掃完會直接進相機設定，PIN 和位置會自動填好。要改用其他連結時，把它貼在下面即可。</p>
       <label class="f">手機放在哪裡（掃 QR 碼時自動帶入）<select id="qrPosition">
         <option value="back">後方（看揮桿路線）</option><option value="front">正面（面對玩家）</option></select></label>
-      <label class="f">公開連結（有新連結時再貼上）
-        <input id="fShareUrl" type="url" placeholder="https://…">
+      <label class="f">掃碼連結（留空用 GitHub Pages 預設）
+        <input id="fShareUrl" type="url" placeholder="https://mikehdec.github.io/swing-studio/">
       </label>
       <div class="btnrow"><button class="btn primary" id="btnQr" type="button">產生加入用的 QR 碼</button></div>
       <div id="qrbox" class="hidden" aria-label="加入這次練習的 QR 碼"></div>
@@ -3176,7 +3180,7 @@ function syncPills(){
 $("btnQr").addEventListener("click",function(){
   applySetup();
   if(!state.session){ msg($("qrMsg"),"先建立 PIN，再產生 QR 碼。","warn"); return; }
-  var base=$("fShareUrl").value.trim()||"https://muse.ai/s/duo-ji-dong-zuo-fen-xi-rxm7nxkxga3dxhn/ExI4vAPL7qxBjbsD1DEfpoESoaMqXDzr43sZCfxGHp4";
+  var base=$("fShareUrl").value.trim()||"https://mikehdec.github.io/swing-studio/";
   var payload;
   if(base){
     payload=window.__joinUrl(base,state.session,$("qrPosition").value);
@@ -7955,7 +7959,7 @@ window.addEventListener("resize",function(){ drawOverlay(state.lastLandmarks); }
  }
  function renderQr(){
    var box=$("uxQr"); box.innerHTML="";
-   var base=($("uxShareUrl").value||$("fShareUrl").value||"").trim()||"https://muse.ai/s/duo-ji-dong-zuo-fen-xi-rxm7nxkxga3dxhn/ExI4vAPL7qxBjbsD1DEfpoESoaMqXDzr43sZCfxGHp4";
+   var base=($("uxShareUrl").value||$("fShareUrl").value||"").trim()||"https://mikehdec.github.io/swing-studio/";
    var payload=base ? window.__joinUrl(base,state.session,"back")
                     : "SWING STUDIO PIN "+state.session;
    if(window.QRCode){ new QRCode(box,{text:payload,width:320,height:320,correctLevel:QRCode.CorrectLevel.L}); }
@@ -12992,7 +12996,7 @@ function ensureCode(){
  if(!state.session){var b=$("btnGenCode");if(b)b.click();try{applySetup();}catch(e){}}
  return state.session||"";
 }
-var DEFAULT_SHARE_URL="https://muse.ai/s/duo-ji-dong-zuo-fen-xi-rxm7nxkxga3dxhn/ExI4vAPL7qxBjbsD1DEfpoESoaMqXDzr43sZCfxGHp4";
+var DEFAULT_SHARE_URL="https://mikehdec.github.io/swing-studio/";
 function shareBase(){
  var v=(($("uxShareUrl")&&$("uxShareUrl").value)||($("fShareUrl")&&$("fShareUrl").value)||"").trim();
  return v||DEFAULT_SHARE_URL;
