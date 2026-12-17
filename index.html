@@ -2790,7 +2790,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
         <button type="button" data-uxclub="wedge" aria-pressed="false">PW</button>
         <button type="button" data-uxclub="putter" aria-pressed="false">推桿</button>
       </div>
-      <label id="uxTargetBox">目標 <input id="uxTarget" type="number" min="3" max="350" value="230" aria-label="目標距離（碼）"> 碼</label>
+      <label id="uxTargetBox">目標 <input id="uxTarget" type="number" min="3" max="560" value="230" aria-label="目標距離（碼）"> 碼</label>
       <button id="uxNext" type="button">下一球（記錄這一球）</button>
       <button id="uxDetailBtn" type="button" aria-expanded="false">詳細數據</button>
     </div>
@@ -3326,7 +3326,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
         <label class="f">練習方式<select id="simChallenge">
           <option value="free">自由練習</option><option value="target">打到目標距離</option>
           <option value="streak">連續打中目標</option><option value="putt">推桿距離練習</option></select></label>
-        <label class="f">目標距離（碼）<input id="simTarget" type="number" min="1" max="350" step="0.1" value="230"></label>
+        <label class="f">目標距離（碼）<input id="simTarget" type="number" min="1" max="560" step="0.1" value="230"></label>
       </div>
       <div id="mainDisplay">
       <div class="grid c2" style="grid-template-columns:1fr;gap:12px" id="mainGrid">
@@ -5918,10 +5918,19 @@ function shotScore(r){
  if(r&&r.putt)return r.holed?100:
   Math.round(clamp(100-(r.endDistM||0)*3.281*8,5,98));
  var targetYd=parseFloat($("simTarget").value)||150;
+ var club=$("simClub")?$("simClub").value:"driver";
+ var clubCarry=(typeof CLUB_TARGET_YD!=="undefined"&&CLUB_TARGET_YD[club])||230;
+ /* expectation: reach the target, but never demand more than this
+    club can carry. On a 410yd hole the target is the remaining
+    distance; a straight 99yd drive is a poor shot (~55), not a 0. */
+ var expected=Math.max(20,Math.min(targetYd,clubCarry));
  var carryYd=r.carry/0.9144;
- var distErr=Math.abs(carryYd-targetYd);
+ var ratio=carryYd/expected;
+ var dist=ratio<=1?100*Math.pow(Math.max(0,ratio),1.15)
+  :Math.max(0,100-(ratio-1)*130);
  var offYd=Math.abs(r.offline)/0.9144;
- return Math.round(clamp(100-distErr*1.1-offYd*1.6,0,100));
+ var dir=Math.max(0,100-offYd*2.4);
+ return Math.round(clamp(dist*.72+dir*.28,carryYd>15?8:0,100));
 }
 function updateSimStats(r){
  var src=$("simSource").value;
@@ -5931,7 +5940,10 @@ function updateSimStats(r){
     changing club/page clears the display back to preview */
  var shots=state.shots||[];
  var s=shots.length> (window.__displayClearedAt||0)?shots[shots.length-1]:null;
- if(s&&s.club&&s.club!==$("simClub").value)s=null;
+ /* in course mode the suggested club swaps after each shot; the tiles
+    keep showing the shot just played until the next one */
+ if(s&&s.club&&s.club!==$("simClub").value&&
+  !(window.Course18&&Course18.state&&Course18.state.active))s=null;
  var d=s?{carry:s.carry,total:s.total,apex:s.apex,offline:s.offline,
    ballSpeed:s.ballSpeed||r.ballSpeed,score:s.score}:r;
  var carryYd=d.carry/0.9144;
@@ -11542,7 +11554,7 @@ window.addEventListener("resize",function(){ drawOverlay(state.lastLandmarks); }
    '<option value="iron7">7 號鐵</option><option value="iron9">9 號鐵</option>'+
    '<option value="wedge">PW</option><option value="lw">LW 挖起桿</option>'+
    '<option value="putter">推桿</option></select>'+
-   '<label>目標 <input id="rangeTarget" type="number" min="3" max="350" value="230" aria-label="目標距離（碼）"> 碼</label></div>');
+   '<label>目標 <input id="rangeTarget" type="number" min="3" max="560" value="230" aria-label="目標距離（碼）"> 碼</label></div>');
  var tr=el('<div id="rangeTR"><canvas id="rangeDisp" width="170" height="120" aria-label="俯視落點分布圖"></canvas>'+
    '<div class="cap">落點分布（俯視）</div></div>');
  var br=el('<div id="rangeBR"><button type="button" id="rangeReplay">重播球路</button>'+
@@ -11595,7 +11607,8 @@ window.addEventListener("resize",function(){ drawOverlay(state.lastLandmarks); }
    var r=state.lastSim; if(!r) return;
    var shots=state.shots||[];
    var s=shots.length>(window.__displayClearedAt||0)?shots[shots.length-1]:null;
-   if(s&&s.club&&s.club!==$("simClub").value)s=null;
+   if(s&&s.club&&s.club!==$("simClub").value&&
+    !(window.Course18&&Course18.state&&Course18.state.active))s=null;
    Array.prototype.forEach.call(hud.children,function(b,pos){
      var m=MET[tileIdx[pos]];
      var html='<div class="k">'+m.label+'</div>'+
@@ -15574,135 +15587,264 @@ function glowDot(ctx,x,y,r,k){
 }
 
 function drawImpact(cv,shot){
- var ctx=cv.getContext("2d"),W=cv.width,H=cv.height,k=W/880;
+ var ctx=cv.getContext("2d"),W=cv.width,H=cv.height,k=Math.min(W,H)/620;
  bg(ctx,W,H);
  var club=shot?shot.club:"driver";
  var im=impactOf(shot);
  var wood=(club==="driver"||club==="wood"||club==="hybrid");
  var wedge=(club==="wedge"||club==="lw");
- var cx=W/2,cy=H*.54;
- /* face proportions follow the club: driver biggest/deepest, hybrid
-    smaller, irons blade-like, wedges taller with a wide sole,
-    putter long and low */
- var rw=club==="driver"?W*.305:club==="wood"?W*.285:club==="hybrid"?W*.26:
-   club==="putter"?W*.34:wedge?W*.24:W*.255;
- var rh=club==="driver"?H*.35:club==="wood"?H*.33:club==="hybrid"?H*.305:
-   club==="putter"?H*.20:wedge?H*.40:H*.37;
+ var putter=club==="putter";
+ var cx=W*.465,cy=H*.545;
+ /* face proportions follow the club and fill the frame: driver a deep
+    pear, hybrid smaller, irons blade-like, wedges tall with a wide
+    sole, putter long and low */
+ var rw=(club==="driver"?.365:club==="wood"?.35:club==="hybrid"?.325:
+   putter?.385:wedge?.30:.315)*W;
+ var rh=(club==="driver"?.385:club==="wood"?.365:club==="hybrid"?.34:
+   putter?.195:wedge?.42:.395)*H;
+ if(wood&&rh>rw*.92)rh=rw*.92;
+ /* spotlight behind the head */
+ var spot=ctx.createRadialGradient(cx,cy-rh*.2,10,cx,cy,rw*1.9);
+ spot.addColorStop(0,"rgba(190,215,235,.13)");
+ spot.addColorStop(1,"rgba(190,215,235,0)");
+ ctx.fillStyle=spot;ctx.fillRect(0,0,W,H);
  /* soft floor shadow */
- ctx.save();ctx.translate(cx,cy+rh*1.16);ctx.scale(1,.16);
- var sg=ctx.createRadialGradient(0,0,0,0,0,rw*1.15);
- sg.addColorStop(0,"rgba(0,0,0,.55)");sg.addColorStop(1,"rgba(0,0,0,0)");
- ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,rw*1.15,0,Math.PI*2);ctx.fill();ctx.restore();
- /* shaft + hosel on heel side (right, right-handed face view) */
- var shx=cx+rw*.80,shy=cy-rh*.66;
- ctx.strokeStyle="#39434a";ctx.lineWidth=15*k;ctx.lineCap="round";
- ctx.beginPath();ctx.moveTo(shx,shy);ctx.lineTo(shx+rw*.34,shy-rh*1.05);ctx.stroke();
- ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=3.4*k;
- ctx.beginPath();ctx.moveTo(shx-4*k,shy);ctx.lineTo(shx+rw*.34-4*k,shy-rh*1.05);ctx.stroke();
- ctx.fillStyle="#20282e";ctx.strokeStyle="rgba(255,255,255,.4)";ctx.lineWidth=2*k;
- ctx.beginPath();ctx.ellipse(shx,shy,17*k,24*k,-.5,0,Math.PI*2);ctx.fill();ctx.stroke();
- function facePath(s){
-  var x=cx,y=cy,a=rw*s,b=rh*s;
+ ctx.save();ctx.translate(cx,cy+rh*1.14);ctx.scale(1,.15);
+ var sg=ctx.createRadialGradient(0,0,0,0,0,rw*1.18);
+ sg.addColorStop(0,"rgba(0,0,0,.6)");sg.addColorStop(1,"rgba(0,0,0,0)");
+ ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,rw*1.18,0,Math.PI*2);ctx.fill();ctx.restore();
+ /* shaft + hosel rising from the heel (right, right-handed face view) */
+ var hx=cx+rw*.84,hy=cy-rh*.58;
+ var sx=hx+rw*.30,sy=hy-rh*1.35;
+ ctx.lineCap="round";
+ ctx.strokeStyle="#151b1f";ctx.lineWidth=20*k;
+ ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(sx,sy);ctx.stroke();
+ ctx.strokeStyle="#4b565f";ctx.lineWidth=13*k;
+ ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(sx,sy);ctx.stroke();
+ ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3*k;
+ ctx.beginPath();ctx.moveTo(hx-3.5*k,hy);ctx.lineTo(sx-3.5*k,sy);ctx.stroke();
+ var hg=ctx.createLinearGradient(hx-16*k,hy,hx+16*k,hy);
+ hg.addColorStop(0,"#39434b");hg.addColorStop(.5,"#141a1e");hg.addColorStop(1,"#2c353c");
+ ctx.fillStyle=hg;ctx.strokeStyle="rgba(255,255,255,.45)";ctx.lineWidth=1.8*k;
+ ctx.beginPath();ctx.ellipse(hx,hy,18*k,27*k,-.42,0,Math.PI*2);ctx.fill();ctx.stroke();
+ function facePath(s,dy){
+  var x=cx,y=cy+(dy||0),a=rw*s,b=rh*s;
   ctx.beginPath();
-  if(wood||club==="putter"){
-   /* pear-shaped wood face: full toe (left), tapered heel (right),
-      crowned top line, flatter sole */
-   ctx.moveTo(x-a*.98,y-b*.18);
-   ctx.bezierCurveTo(x-a*.96,y-b*.78,x-a*.42,y-b*1.02,x+a*.08,y-b*.98);
-   ctx.bezierCurveTo(x+a*.58,y-b*.94,x+a*.94,y-b*.62,x+a*.97,y-b*.10);
-   ctx.bezierCurveTo(x+a*.99,y+b*.42,x+a*.62,y+b*.88,x+a*.10,y+b*.97);
-   ctx.bezierCurveTo(x-a*.45,y+b*1.03,x-a*.94,y+b*.72,x-a*.98,y-b*.18);
+  if(wood){
+   /* pear: full rounded toe (left), crowned top line peaking just
+      toe-side of centre, heel (right) tapering down to the hosel,
+      flatter sole with a touch of camber */
+   ctx.moveTo(x-a,y-b*.02);
+   ctx.bezierCurveTo(x-a,y-b*.66,x-a*.66,y-b*1.02,x-a*.18,y-b*1.04);
+   ctx.bezierCurveTo(x+a*.34,y-b*1.02,x+a*.80,y-b*.80,x+a*.93,y-b*.34);
+   ctx.bezierCurveTo(x+a*1.0,y+b*.18,x+a*.82,y+b*.70,x+a*.42,y+b*.92);
+   ctx.bezierCurveTo(x+a*.05,y+b*1.02,x-a*.55,y+b*1.04,x-a*.88,y+b*.72);
+   ctx.bezierCurveTo(x-a*1.0,y+b*.48,x-a*1.0,y+b*.20,x-a,y-b*.02);
+  }else if(putter){
+   /* mallet: long low face, rounded corners */
+   var r=b*.55;
+   ctx.moveTo(x-a+r,y-b);ctx.lineTo(x+a-r,y-b);
+   ctx.quadraticCurveTo(x+a,y-b,x+a,y-b+r);
+   ctx.lineTo(x+a,y+b-r);
+   ctx.quadraticCurveTo(x+a,y+b,x+a-r,y+b);
+   ctx.lineTo(x-a+r,y+b);
+   ctx.quadraticCurveTo(x-a,y+b,x-a,y+b-r);
+   ctx.lineTo(x-a,y-b+r);
+   ctx.quadraticCurveTo(x-a,y-b,x-a+r,y-b);
   }else{
-   /* iron blade: straight top line, toe curve, sole camber */
-   ctx.moveTo(x-a*.86,y-b*.92);
-   ctx.lineTo(x+a*.66,y-b*.80);
-   ctx.bezierCurveTo(x+a*.96,y-b*.72,x+a*1.0,y-b*.1,x+a*.94,y+b*.55);
-   ctx.bezierCurveTo(x+a*.90,y+b*.92,x+a*.55,y+b*1.0,x+a*.05,y+b*1.0);
-   ctx.lineTo(x-a*.66,y+b*1.0);
-   ctx.bezierCurveTo(x-a*.98,y+b*.96,x-a*1.0,y+b*.4,x-a*.94,y-b*.3);
-   ctx.bezierCurveTo(x-a*.91,y-b*.68,x-a*.89,y-b*.86,x-a*.86,y-b*.92);
+   /* iron / wedge blade: near-straight topline sloping to the heel,
+      rounded toe, wide cambered sole */
+   ctx.moveTo(x-a*.84,y-b*.94);
+   ctx.bezierCurveTo(x-a*.30,y-b*1.02,x+a*.40,y-b*.92,x+a*.74,y-b*.78);
+   ctx.bezierCurveTo(x+a*.97,y-b*.68,x+a*1.0,y-b*.05,x+a*.93,y+b*.52);
+   ctx.bezierCurveTo(x+a*.88,y+b*.90,x+a*.52,y+b*1.0,x+a*.02,y+b*1.0);
+   ctx.lineTo(x-a*.62,y+b*1.0);
+   ctx.bezierCurveTo(x-a*.96,y+b*.97,x-a*1.0,y+b*.38,x-a*.94,y-b*.32);
+   ctx.bezierCurveTo(x-a*.91,y-b*.68,x-a*.89,y-b*.87,x-a*.84,y-b*.94);
   }
   ctx.closePath();
  }
- /* head body: layered metal */
- facePath(1);
- var grad=ctx.createLinearGradient(cx-rw,cy-rh,cx+rw*.7,cy+rh);
- grad.addColorStop(0,"#454f57");grad.addColorStop(.34,"#232b31");
- grad.addColorStop(.62,"#151c20");grad.addColorStop(1,"#2c353c");
- ctx.fillStyle=grad;ctx.fill();
- ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=2.4*k;ctx.stroke();
- ctx.save();facePath(1);ctx.clip();
- /* carbon crown band + top highlight */
+ /* head body behind the face: crown + sole rim */
+ facePath(1.05,rh*.035);
+ var bodyG=ctx.createLinearGradient(cx-rw,cy-rh,cx+rw*.6,cy+rh*1.1);
+ bodyG.addColorStop(0,"#3d474f");bodyG.addColorStop(.4,"#171e23");
+ bodyG.addColorStop(.75,"#0d1216");bodyG.addColorStop(1,"#28313a");
+ ctx.fillStyle=bodyG;ctx.fill();
+ ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2.2*k;ctx.stroke();
+ ctx.save();facePath(1.05,rh*.035);ctx.clip();
  if(wood){
-  ctx.fillStyle="rgba(8,10,12,.55)";
-  ctx.beginPath();ctx.ellipse(cx,cy-rh*1.28,rw*1.05,rh*.62,0,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle="rgba(255,255,255,.06)";ctx.lineWidth=2*k;
-  for(var d=-8;d<9;d++){
-   ctx.beginPath();ctx.moveTo(cx+d*rw*.16-rh*.5,cy-rh*1.05);
-   ctx.lineTo(cx+d*rw*.16+rh*.5,cy-rh*.55);ctx.stroke();
+  /* glossy carbon crown band across the top */
+  ctx.fillStyle="rgba(6,8,10,.72)";
+  ctx.beginPath();ctx.ellipse(cx-rw*.05,cy-rh*1.32,rw*1.12,rh*.66,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.055)";ctx.lineWidth=2.4*k;
+  for(var d=-10;d<11;d++){
+   ctx.beginPath();
+   ctx.moveTo(cx+d*rw*.13-rh*.42,cy-rh*1.08);
+   ctx.lineTo(cx+d*rw*.13+rh*.42,cy-rh*.52);ctx.stroke();
+   ctx.beginPath();
+   ctx.moveTo(cx+d*rw*.13+rh*.42,cy-rh*1.08);
+   ctx.lineTo(cx+d*rw*.13-rh*.42,cy-rh*.52);ctx.stroke();
+  }
+  /* crown gloss streak */
+  var gloss=ctx.createLinearGradient(cx-rw,0,cx+rw*.4,0);
+  gloss.addColorStop(0,"rgba(255,255,255,0)");
+  gloss.addColorStop(.45,"rgba(255,255,255,.20)");
+  gloss.addColorStop(.62,"rgba(255,255,255,.04)");
+  gloss.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=gloss;ctx.fillRect(cx-rw,cy-rh*1.1,rw*2,rh*.5);
+ }
+ /* sole band + accent line along the bottom edge */
+ ctx.fillStyle=putter?"rgba(255,122,26,.85)":"rgba(10,14,17,.65)";
+ ctx.beginPath();ctx.ellipse(cx,cy+rh*1.30,rw*1.10,rh*.52,0,0,Math.PI*2);ctx.fill();
+ if(!putter){
+  ctx.strokeStyle="rgba(255,150,70,.55)";ctx.lineWidth=2.4*k;
+  ctx.beginPath();ctx.ellipse(cx,cy+rh*1.30,rw*1.10,rh*.52,0,Math.PI*1.18,Math.PI*1.82);ctx.stroke();
+ }
+ ctx.restore();
+ /* face insert: brushed titanium with bulge/roll shading; on woods
+    it sits low so the carbon crown band reads above the face */
+ var fy=cy+(wood?rh*.055:0);
+ facePath(.925,fy-cy);
+ var pg=ctx.createLinearGradient(cx-rw,fy-rh,cx+rw*.75,fy+rh);
+ pg.addColorStop(0,"#6d7a84");pg.addColorStop(.34,"#3a444d");
+ pg.addColorStop(.66,"#232b32");pg.addColorStop(1,"#49545e");
+ ctx.fillStyle=pg;ctx.fill();
+ ctx.save();facePath(.925,fy-cy);ctx.clip();
+ var sheen=ctx.createRadialGradient(cx-rw*.38,cy-rh*.5,6,cx-rw*.38,cy-rh*.5,rw*1.25);
+ sheen.addColorStop(0,"rgba(255,255,255,.34)");
+ sheen.addColorStop(.55,"rgba(255,255,255,.05)");
+ sheen.addColorStop(1,"rgba(255,255,255,0)");
+ ctx.fillStyle=sheen;ctx.fillRect(cx-rw,cy-rh,rw*2,rh*2);
+ /* horizontal brushing */
+ ctx.lineWidth=Math.max(1,1.5*k);
+ for(var by=cy-rh;by<cy+rh;by+=4.5*k){
+  ctx.strokeStyle=((by/(4.5*k))|0)%2?"rgba(255,255,255,.045)":"rgba(0,0,0,.07)";
+  ctx.beginPath();ctx.moveTo(cx-rw,by);ctx.lineTo(cx+rw,by);ctx.stroke();
+ }
+ /* edge falloff so the face reads convex */
+ var edge=ctx.createLinearGradient(cx-rw,0,cx+rw,0);
+ edge.addColorStop(0,"rgba(0,0,0,.42)");edge.addColorStop(.18,"rgba(0,0,0,0)");
+ edge.addColorStop(.82,"rgba(0,0,0,0)");edge.addColorStop(1,"rgba(0,0,0,.46)");
+ ctx.fillStyle=edge;ctx.fillRect(cx-rw,cy-rh,rw*2,rh*2);
+ var vEdge=ctx.createLinearGradient(0,cy-rh,0,cy+rh);
+ vEdge.addColorStop(0,"rgba(255,255,255,.14)");vEdge.addColorStop(.3,"rgba(255,255,255,0)");
+ vEdge.addColorStop(.85,"rgba(0,0,0,0)");vEdge.addColorStop(1,"rgba(0,0,0,.38)");
+ ctx.fillStyle=vEdge;ctx.fillRect(cx-rw,cy-rh,rw*2,rh*2);
+ /* milled grooves, tapered to the face, small centre gap */
+ if(putter){
+  ctx.fillStyle="rgba(255,255,255,.9)";
+  ctx.fillRect(cx-2.2*k,cy-rh*.92,4.4*k,rh*1.84);
+  ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=2*k;
+  for(var pi=-3;pi<=3;pi++){
+   if(!pi)continue;
+   ctx.beginPath();ctx.moveTo(cx+pi*rw*.24,cy-rh*.62);
+   ctx.lineTo(cx+pi*rw*.24,cy+rh*.62);ctx.stroke();
+  }
+ }else{
+  var rows=wedge?15:wood?14:13;
+  for(var i=0;i<rows;i++){
+   var t=rows===1?.5:i/(rows-1);
+   var gy=fy-rh*.60+rh*1.20*t;
+   var half=rw*.80*Math.sqrt(Math.max(.10,1-Math.pow((t-.5)*1.66,2)));
+   var gap=17*k;
+   ctx.lineCap="round";
+   ctx.strokeStyle="rgba(0,0,0,.72)";ctx.lineWidth=Math.max(1.4,3.8*k);
+   ctx.beginPath();
+   ctx.moveTo(cx-half,gy);ctx.lineTo(cx-gap,gy);
+   ctx.moveTo(cx+gap,gy);ctx.lineTo(cx+half,gy);ctx.stroke();
+   ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=Math.max(1,1.4*k);
+   ctx.beginPath();
+   ctx.moveTo(cx-half,gy+2.8*k);ctx.lineTo(cx-gap,gy+2.8*k);
+   ctx.moveTo(cx+gap,gy+2.8*k);ctx.lineTo(cx+half,gy+2.8*k);ctx.stroke();
   }
  }
- var hl=ctx.createLinearGradient(0,cy-rh,0,cy+rh*.2);
- hl.addColorStop(0,"rgba(255,255,255,.20)");hl.addColorStop(1,"rgba(255,255,255,0)");
- ctx.fillStyle=hl;ctx.fillRect(cx-rw,cy-rh,rw*2,rh*1.2);
  ctx.restore();
- /* face insert panel */
- facePath(.855);
- var pg=ctx.createLinearGradient(cx-rw,cy-rh,cx+rw,cy+rh);
- pg.addColorStop(0,"#333d44");pg.addColorStop(.5,"#1b2329");pg.addColorStop(1,"#262f36");
- ctx.fillStyle=pg;ctx.fill();
- ctx.strokeStyle="rgba(255,255,255,.30)";ctx.lineWidth=1.8*k;ctx.stroke();
- /* milled grooves, tapered, centre gap like a real face */
- ctx.save();facePath(.855);ctx.clip();
- var rows=club==="putter"?3:wedge?14:wood?11:12;
- for(var i=0;i<rows;i++){
-  var t=rows===1?.5:i/(rows-1);
-  var gy=cy-rh*.66+rh*1.32*t;
-  var half=rw*.78*Math.sqrt(Math.max(.12,1-Math.pow((t-.5)*1.72,2)));
-  ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=3.6*k;ctx.lineCap="round";
+ /* face bevel */
+ facePath(.925,fy-cy);
+ ctx.strokeStyle="rgba(255,255,255,.6)";ctx.lineWidth=2*k;ctx.stroke();
+ facePath(.895,fy-cy);
+ ctx.strokeStyle="rgba(0,0,0,.45)";ctx.lineWidth=1.6*k;ctx.stroke();
+ /* alignment mark + sweet spot */
+ if(!putter){
+  ctx.fillStyle="rgba(255,255,255,.85)";
   ctx.beginPath();
-  ctx.moveTo(cx-half,gy);ctx.lineTo(cx-26*k,gy);
-  ctx.moveTo(cx+26*k,gy);ctx.lineTo(cx+half,gy);ctx.stroke();
-  ctx.strokeStyle="rgba(255,255,255,.20)";ctx.lineWidth=1.4*k;
-  ctx.beginPath();
-  ctx.moveTo(cx-half,gy+3*k);ctx.lineTo(cx-26*k,gy+3*k);
-  ctx.moveTo(cx+26*k,gy+3*k);ctx.lineTo(cx+half,gy+3*k);ctx.stroke();
+  ctx.moveTo(cx,fy-rh*.90);ctx.lineTo(cx-9*k,fy-rh*.74);ctx.lineTo(cx+9*k,fy-rh*.74);
+  ctx.closePath();ctx.fill();
  }
- /* alignment mark */
- ctx.fillStyle="rgba(255,255,255,.75)";
- ctx.beginPath();ctx.moveTo(cx,cy-rh*.80);ctx.lineTo(cx-9*k,cy-rh*.66);
- ctx.lineTo(cx+9*k,cy-rh*.66);ctx.closePath();ctx.fill();
- /* sweet spot */
  ctx.strokeStyle="rgba(255,255,255,.6)";ctx.lineWidth=2*k;
- ctx.beginPath();ctx.arc(cx,cy,19*k,0,Math.PI*2);ctx.stroke();
- ctx.beginPath();
- ctx.moveTo(cx-31*k,cy);ctx.lineTo(cx-10*k,cy);ctx.moveTo(cx+10*k,cy);ctx.lineTo(cx+31*k,cy);
- ctx.moveTo(cx,cy-31*k);ctx.lineTo(cx,cy-10*k);ctx.moveTo(cx,cy+10*k);ctx.lineTo(cx,cy+31*k);
- ctx.stroke();
+ ctx.beginPath();ctx.arc(cx,fy,17*k,0,Math.PI*2);ctx.stroke();
+ ctx.beginPath();ctx.fillStyle="rgba(255,255,255,.75)";
+ ctx.arc(cx,fy,3.2*k,0,Math.PI*2);ctx.fill();
+ /* strike point: toe left, heel right; ball mark + glow */
+ var px=cx-im.x*rw*.80,py=fy-im.y*rh*.74;
+ ctx.save();ctx.translate(px,py);ctx.rotate(-.38);ctx.scale(1,.74);
+ var mark=ctx.createRadialGradient(0,0,0,0,0,36*k);
+ mark.addColorStop(0,"rgba(255,255,255,.88)");
+ mark.addColorStop(.45,"rgba(255,244,230,.42)");
+ mark.addColorStop(1,"rgba(255,244,230,0)");
+ ctx.fillStyle=mark;ctx.beginPath();ctx.arc(0,0,36*k,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=1.6*k;
+ for(var a2=0;a2<3;a2++){
+  ctx.beginPath();ctx.arc(0,0,(13+a2*7)*k,-.7+a2*.5,1.5+a2*.5);ctx.stroke();
+ }
  ctx.restore();
- /* strike point: toe left, heel right */
- var px=cx-im.x*rw*.82,py=cy-im.y*rh*.78;
- ctx.strokeStyle="rgba(255,170,90,.65)";ctx.lineWidth=1.8*k;ctx.setLineDash([5*k,6*k]);
- ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(cx,cy);ctx.stroke();ctx.setLineDash([]);
- glowDot(ctx,px,py,16*k,k);
+ /* millimetre dimension lines from the sweet spot */
+ var mmX=Math.round(Math.abs(im.x)*26),mmY=Math.round(Math.abs(im.y)*16);
+ function dimLabel(x,y,text){
+  font(ctx,21*k,800);
+  var w=ctx.measureText(text).width+22*k,h=32*k;
+  x=Math.max(w/2+6*k,Math.min(W-w/2-6*k,x));
+  y=Math.max(h/2+6*k,Math.min(H-h/2-6*k,y));
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(x-w/2,y-h/2,w,h,16*k);else ctx.rect(x-w/2,y-h/2,w,h);
+  ctx.fillStyle="rgba(8,12,15,.82)";ctx.fill();
+  ctx.strokeStyle="rgba(255,170,90,.75)";ctx.lineWidth=1.4*k;ctx.stroke();
+  ctx.fillStyle="#ffd9ae";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(text,x,y+1*k);ctx.textBaseline="alphabetic";
+ }
+ ctx.strokeStyle="rgba(255,170,90,.8)";ctx.lineWidth=1.8*k;ctx.setLineDash([5*k,5*k]);
+ if(Math.abs(im.x)>=.16){
+  ctx.beginPath();ctx.moveTo(cx,py);ctx.lineTo(px,py);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(cx,py-8*k);ctx.lineTo(cx,py+8*k);
+  ctx.moveTo(px,py-8*k);ctx.lineTo(px,py+8*k);ctx.stroke();
+  ctx.setLineDash([5*k,5*k]);
+ }
+ if(Math.abs(im.y)>=.16){
+  ctx.beginPath();ctx.moveTo(px,fy);ctx.lineTo(px,py);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(px-8*k,fy);ctx.lineTo(px+8*k,fy);
+  ctx.moveTo(px-8*k,py);ctx.lineTo(px+8*k,py);ctx.stroke();
+ }
+ ctx.setLineDash([]);
+ glowDot(ctx,px,py,14*k,k);
+ ctx.strokeStyle="rgba(255,150,70,.85)";ctx.lineWidth=2*k;
+ ctx.beginPath();ctx.arc(px,py,25*k,0,Math.PI*2);ctx.stroke();
+ if(Math.abs(im.x)>=.16)
+  dimLabel((cx+px)/2,py+(py<fy?30*k:-30*k),
+   (im.x>0?"趾部 ":"跟部 ")+mmX+"mm");
+ if(Math.abs(im.y)>=.16)
+  dimLabel(px+(px<cx?-52*k:52*k),(fy+py)/2,
+   (im.y>0?"偏高 ":"偏低 ")+mmY+"mm");
  /* readouts */
- var mmX=Math.round(Math.abs(im.x)*22),mmY=Math.round(Math.abs(im.y)*14);
  var hTxt=Math.abs(im.x)<.16?"中央":(im.x>0?"趾部 "+mmX+"mm":"跟部 "+mmX+"mm");
  var vTxt=Math.abs(im.y)<.16?"甜蜜點高度":(im.y>0?"偏高 "+mmY+"mm":"偏低 "+mmY+"mm");
- chip(ctx,W/2,40*k,hTxt+" · "+vTxt,k,true);
+ chip(ctx,W/2,38*k,hTxt+" · "+vTxt,k,true);
  var CLUB_FACE={driver:"1W 一號木 · 10.5°",wood:"3W 球道木 · 15°",
   hybrid:"HY 混種桿 · 22°",iron5:"5i 5 號鐵 · 27°",iron7:"7i 7 號鐵 · 34°",
   iron9:"9i 9 號鐵 · 42°",wedge:"PW 挖起桿 · 46°",lw:"LW 高拋桿 · 58°",
   putter:"PT 推桿 · 3°"};
  font(ctx,23*k,800);ctx.fillStyle=INK;ctx.textAlign="left";
- ctx.fillText(CLUB_FACE[club]||club,26*k,40*k);
- font(ctx,23*k,700);ctx.fillStyle=LBL;ctx.textAlign="center";
- ctx.fillText("趾部 TOE",cx-rw*.95,H-24*k);
- ctx.fillText("跟部 HEEL",cx+rw*.95,H-24*k);
- ctx.fillText("高",cx-rw*1.14,cy-rh*.72);
- ctx.fillText("低",cx-rw*1.14,cy+rh*.80);
+ ctx.fillText(CLUB_FACE[club]||club,24*k,40*k);
+ font(ctx,21*k,700);ctx.fillStyle=LBL;ctx.textAlign="center";
+ ctx.fillText("趾部 TOE",cx-rw*.80,H-15*k);
+ ctx.fillText("跟部 HEEL",cx+rw*.80,H-15*k);
+ var sideX=Math.max(17*k,cx-rw-15*k);
+ ctx.fillText("高",sideX,cy-rh*.68);
+ ctx.fillText("低",sideX,cy+rh*.78);
 }
-
 function drawDispersion(cv,shots,idx,targetYd,opts){
  opts=opts||{};
  var ctx=cv.getContext("2d"),W=cv.width,H=cv.height,k=W/880;
@@ -16102,18 +16244,18 @@ function showSummary(shot){
    (pr3.holed?"進洞！":"距洞口 "+fmt(pr3.endDistM*3.281,1)+" 呎")+
    " · 力道 "+pr3.pacePct+"% · 評分 "+shot.score;
  }else
- $( "sumNums").textContent="落點距離 "+Math.round(yd(shot.carry))+" 碼 · 總距離 "+
-  Math.round(yd(shot.total))+" · 偏離 "+(shot.offline>=0?"右 ":"左 ")+
+ $( "sumNums").textContent="落點 "+Math.round(yd(shot.carry))+" 碼 · 總 "+
+  Math.round(yd(shot.total))+" · "+(shot.offline>=0?"右偏 ":"左偏 ")+
   fmt(Math.abs(yd(shot.offline)),1)+" · 評分 "+shot.score;
  drawImpact($("sumImpact"),shot);
  drawDispersion($("sumDisp"),shots,idx,target,{mini:true});
  drawFlightSide($("sumFlight"),shot,target);
  var im=impactOf(shot);
  $( "sumFoot").textContent="擊球點 "+impactLabel(im)+"（"+
-  (im.src==="manual"?"輸入值推估":"估計，手機未量測桿面")+"）· 點開看完整擊球分析";
+  (im.src==="manual"?"輸入值推估":"估計，手機未量測桿面")+"）· 點開看完整分析";
  summary.classList.add("show");
  clearTimeout(summaryTimer);
- summaryTimer=setTimeout(hideSummary,10000);
+ summaryTimer=setTimeout(hideSummary,7000);
 }
 
 /* snapshot inputs + golf metrics onto every recorded shot */
@@ -16630,7 +16772,7 @@ function setClub(id){
  });
 }
 function setTarget(v,fromSlider){
- v=Math.round(clamp(parseFloat(v)||150,3,350));
+ v=Math.round(clamp(parseFloat(v)||150,3,560));
  ["simTarget","uxTarget","rangeTarget"].forEach(function(id){
   var el=$(id);if(el&&document.activeElement!==el)el.value=v;
   else if(el&&id!=="rangeTarget")el.value=v;
@@ -18579,15 +18721,21 @@ function openLobby(){snapshotRound();renderLobby();lobby.hidden=false;lobby.scro
 /* ---------- scene setup per hole / shot ---------- */
 function setInputs(id,val){var el=$(id);if(el)el.value=val;}
 function suggestClub(rem){
- var club=rem<=14?"putter":rem>205?"driver":rem>178?"wood":rem>158?"hybrid":
-  rem>138?"iron5":rem>112?"iron7":rem>86?"iron9":rem>52?"wedge":"lw";
+ /* driver only off the tee on par 4/5 — from the fairway the longest
+    suggestion is the 3-wood, then down the bag by remaining distance */
+ var onTee=C.strokes===0&&hole()[0]>=4;
+ var club=rem<=14?"putter":(onTee&&rem>205)?"driver":rem>190?"wood":
+  rem>170?"hybrid":rem>150?"iron5":rem>130?"iron7":rem>112?"iron9":
+  rem>88?"wedge":"lw";
  var sel=$("simClub");
  if(sel&&sel.value!==club){sel.value=club;sel.dispatchEvent(new Event("change",{bubbles:true}));}
  if(club==="putter")return;
  /* scale suggested speed so a manual shot carries near the green;
     a real swing overwrites speed from the measured hand speed */
  setInputs("simDir",0);setInputs("simSideSpin",0);
- var desired=rem>245?250:Math.max(18,rem*0.94);
+ var carryMap={driver:230,wood:205,hybrid:185,iron5:165,iron7:145,
+  iron9:125,wedge:110,lw:80};
+ var desired=Math.max(18,Math.min(rem*0.94,(carryMap[club]||200)*1.02));
  for(var i=0;i<7&&typeof simulateShot==="function";i++){
   var carryYd=simulateShot().carry/0.9144;
   if(Math.abs(carryYd-desired)<3)break;
@@ -18597,13 +18745,14 @@ function suggestClub(rem){
 }
 function applyScene(msg){
  var h=hole(),rem=Math.round(remaining());
- ["simTarget","uxTarget","rangeTarget"].forEach(function(id){setInputs(id,Math.max(3,Math.min(350,rem)));});
+ ["simTarget","uxTarget","rangeTarget"].forEach(function(id){setInputs(id,Math.max(3,Math.min(560,rem)));});
  setInputs("simWind",h[5]);setInputs("simWindDir",h[6]);
  var ow=$("oWind");if(ow)ow.textContent=h[5]+" 公里/小時";
  var od=$("oWindDir");if(od&&typeof windDirLabel==="function")od.textContent=windDirLabel();
  var tm=$("simTime"),want=C.hole<=9?"day":"dusk";
  if(tm&&tm.value!==want){tm.value=want;tm.dispatchEvent(new Event("change",{bubbles:true}));}
  suggestClub(rem);
+ if(typeof syncDock==="function")try{syncDock();}catch(e){}
  var cap=$("brandCapsule");
  if(cap){var act=cap.querySelector(".act");
   if(act)act.innerHTML="第 "+C.hole+" 洞 · Par "+h[0]+" <small>HOLE "+C.hole+"</small>";}
@@ -18870,6 +19019,12 @@ function onCourseShot(shot){
    " 桿）自動收洞記分，避免卡在同一洞。");},2100);
   renderHud();return;
  }
+ /* target follows the new remaining distance right away, so the dock
+    never shows the pre-shot distance while the summary is up; the
+    suggested club still swaps after the flight (applyScene) */
+ ["simTarget","uxTarget","rangeTarget"].forEach(function(id){
+  setInputs(id,Math.max(3,Math.min(560,Math.round(rem))));});
+ if(typeof syncDock==="function")try{syncDock();}catch(e){}
  var lieNote=landed.lie==="沙坑"?"沙坑球，建議挖起桿先救出。":
   landed.lie==="樹林邊"||landed.lie==="長草"?"位置不理想，先穩穩打回球道。":
   rem<=14?"已攻上果嶺，換推桿手動推（也可自動推桿）。":"";
@@ -21894,6 +22049,10 @@ function $(id){return document.getElementById(id);}
    kept — MY BAG / analysis history never reset. */
 window.__displayClearedAt=0;
 function clearDisplayShot(){
+ /* course mode: the suggested club swaps after every shot — that must
+    not wipe the shot just played from the tiles or kill its summary
+    card early (the card auto-hides on its own timer) */
+ if(window.Course18&&Course18.state&&Course18.state.active)return;
  window.__displayClearedAt=(typeof state!=="undefined"&&state.shots)?
   state.shots.length:0;
  var sum=$("shotSummary");if(sum)sum.classList.remove("show");
@@ -24687,6 +24846,31 @@ window.BodyUnits={setUnit:setUnit,state:function(){return{unit:unit,idx:idx};}};
  .cl-mode b,.cl-mode .go{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.cl-hole{transition:none}.cl-hole:hover{transform:none}}
 </style>
-
+<style>
+/* phone shot summary: compact single card, fully on-screen above the
+   tiles/dock, no clipped scroll region; club trace figure drops out
+   (full charts live in shot analysis), four key club numbers stay */
+@media(max-width:640px){
+ #shotSummary{left:8px;right:8px;width:auto;padding:10px 12px 9px;
+  border-radius:16px;max-height:none;overflow:visible;
+  bottom:calc(232px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #shotSummary .sum-head{gap:8px;margin-bottom:7px;flex-wrap:nowrap;align-items:center}
+ #shotSummary .sum-head b{font-size:16px;white-space:nowrap}
+ #shotSummary .sum-head span{font-size:12.5px;line-height:1.35}
+ #sumClose{width:32px;height:32px;min-height:32px;border-radius:9px}
+ #shotSummary .sum-grid{gap:7px}
+ #shotSummary figcaption{font-size:11.5px;margin-top:3px}
+ #shotSummary .sum-club{margin-top:7px;padding-top:7px}
+ #shotSummary .sum-club figure{display:none}
+ #shotSummary .sum-club-nums{grid-template-columns:repeat(4,1fr);gap:6px}
+ #shotSummary .sum-club-nums>div:nth-child(n+5){display:none}
+ .sum-club-nums div{padding:5px 7px;border-radius:9px;min-width:0}
+ .sum-club-nums .k{font-size:10.5px;white-space:nowrap;overflow:hidden}
+ .sum-club-nums .v{font-size:17px;white-space:nowrap}
+ .sum-club-nums .v small{font-size:11px}
+ #shotSummary .sum-foot{margin-top:6px;font-size:11.5px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+}
+</style>
 </body>
 </html>
