@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="2026.12.17-14">
+<meta name="app-version" content="2026.12.17-16">
 <meta http-equiv="Cache-Control" content="no-cache">
 <style>
 /* boot screen: painted first, hides every intermediate layout (old tab
@@ -2549,7 +2549,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
  <h1><svg class="dlm-logo" viewBox="0 0 320 124" role="img" aria-label="動了嗎？" focusable="false"><g aria-hidden="true"><g transform="translate(12 0) skewX(-6)"><text class="b" x="0" y="88" font-size="76" transform="scale(.82 1)">重</text><path class="s" d="M92 44 70 64 90 78 74 110M66 68 22 114"/><circle class="b" cx="80" cy="24" r="12"/></g><text class="i" x="112" y="88" font-size="76">了</text><text class="i" x="184" y="88" font-size="76">嗎</text><text class="b" x="260" y="88" font-size="72">？</text><rect class="b" x="157" y="104" width="54" height="6"/></g></svg><small>GOLF SIMULATOR</small></h1>
  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
  <div class="stage" id="bootStage">載入介面…</div>
- <div class="ver">版本 2026.12.17-14</div>
+ <div class="ver">版本 2026.12.17-16</div>
 </div>
 <script>
 (function(){
@@ -3315,9 +3315,9 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
           <option value="assumed" selected>推算值（還沒輸入）</option><option value="manual">自己輸入（實測輸入）</option>
           <option value="estimate">由手腕速度推算（估計）</option></select></label>
       </div>
-      <div class="sliderrow"><span>桿頭速度</span><input id="simClubSpeed" type="range" min="60" max="200" value="145"><output id="oClubSpeed">145 公里/小時</output></div>
+      <div class="sliderrow"><span>桿頭速度</span><input id="simClubSpeed" type="range" min="5" max="200" value="145" step="0.5"><output id="oClubSpeed">145 公里/小時</output></div>
       <div class="sliderrow"><span>起飛角</span><input id="simLaunch" type="range" min="4" max="40" value="13"><output id="oLaunch">13°</output></div>
-      <div class="sliderrow"><span>方向角</span><input id="simDir" type="range" min="-15" max="15" value="0" step="0.5"><output id="oDir">0°</output></div>
+      <div class="sliderrow"><span>方向角</span><input id="simDir" type="range" min="-25" max="25" value="0" step="0.1"><output id="oDir">0°</output></div>
       <div class="sliderrow"><span>後旋</span><input id="simSpin" type="range" min="1000" max="11000" value="2800" step="100"><output id="oSpin">2800</output></div>
       <div class="sliderrow"><span>側旋</span><input id="simSideSpin" type="range" min="-3000" max="3000" value="0" step="100"><output id="oSideSpin">0</output></div>
       <div class="sliderrow"><span>風速</span><input id="simWind" type="range" min="0" max="40" value="0"><output id="oWind">0 公里/小時</output></div>
@@ -3326,7 +3326,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
         <label class="f">練習方式<select id="simChallenge">
           <option value="free">自由練習</option><option value="target">打到目標距離</option>
           <option value="streak">連續打中目標</option><option value="putt">推桿距離練習</option></select></label>
-        <label class="f">目標距離（碼）<input id="simTarget" type="number" min="3" max="350" value="230"></label>
+        <label class="f">目標距離（碼）<input id="simTarget" type="number" min="1" max="350" step="0.1" value="230"></label>
       </div>
       <div id="mainDisplay">
       <div class="grid c2" style="grid-template-columns:1fr;gap:12px" id="mainGrid">
@@ -5744,6 +5744,65 @@ var CLUBS={driver:{loft:10.5,smash:1.46,spin:2800,launch:13,speed:145,roll:0.12}
  wedge:{loft:46,smash:1.26,spin:9000,launch:28,speed:92,roll:0.03},
  lw:{loft:58,smash:1.18,spin:10000,launch:32,speed:80,roll:0.02},
  putter:{loft:3,smash:1.0,spin:0,launch:2,speed:12,roll:0}};
+
+/* ---- putting physics: green slope, side break, grain, green speed ----
+   slope %: + = uphill toward the hole. breakSlope %: + = green falls
+   to the right, ball breaks right. grainDir deg: 0 = grain running
+   toward the hole (順紋, faster), 180 = against (逆紋, slower),
+   +/-90 = cross grain pushing the ball sideways. stimp = green speed
+   in feet (friction decel = 5.5/stimp m/s^2). The hole captures the
+   ball only below a realistic entry speed; faster = lip-out. */
+window.__puttCfg={slope:0,breakSlope:0,grainDir:0,stimp:10};
+function puttFriction(stimp,grainDir){
+ var gr=(grainDir||0)*Math.PI/180;
+ return (5.5/clamp(stimp||10,7,14))*(1-0.10*Math.cos(gr));
+}
+function puttIdealV0(o){
+ /* pace to finish ~40cm past the hole on the current read */
+ var aEff=Math.max(.08,puttFriction(o.stimp,o.grainDir)+
+  9.81*(o.slope||0)/100);
+ return Math.sqrt(2*aEff*(Math.max(.2,o.holeDistM||3)+0.4));
+}
+function puttPhysics(o){
+ var D=Math.max(.2,o.holeDistM||3);
+ var gr=(o.grainDir||0)*Math.PI/180;
+ var aF=puttFriction(o.stimp,o.grainDir);
+ var aSlope=9.81*(o.slope||0)/100;
+ var aBreak=9.81*(o.breakSlope||0)/100*0.55; /* calibrated break */
+ var aGrainLat=0.035*Math.sin(gr);
+ var aim=(o.aimDeg||0)*Math.PI/180;
+ var v0=Math.max(.12,o.v0||1.5);
+ var vx=v0*Math.cos(aim),vz=v0*Math.sin(aim);
+ var x=0,z=0,t=0,dt=.02,pts=[{x:0,y:0,z:0}];
+ var minDist=D,speedAtHole=0,holed=false,lip=false;
+ for(var step=0;step<700;step++){
+  var sp=Math.hypot(vx,vz);
+  if(sp<.055&&aF>Math.hypot(aSlope,aBreak)*1.02)break;
+  if(sp<.012)break;
+  var ax=-(aF*vx/sp)-aSlope;
+  var az=-(aF*vz/sp)+aBreak+aGrainLat;
+  vx+=ax*dt;vz+=az*dt;
+  x+=vx*dt;z+=vz*dt;t+=dt;
+  if(step%3===0)pts.push({x:x,y:0,z:z});
+  var d=Math.hypot(x-D,z);
+  if(d<minDist){minDist=d;speedAtHole=sp;}
+  if(d<=.078){
+   if(sp<=1.55+(o.slope||0)*0.12){holed=true;x=D;z=z*.25;pts.push({x:x,y:0,z:z});break;}
+   lip=true;
+  }
+  if(x>D+7||x<-2.5||Math.abs(z)>9)break;
+ }
+ var last=pts[pts.length-1];
+ if(!last||Math.abs(last.x-x)>.001||Math.abs(last.z-z)>.001)
+  pts.push({x:x,y:0,z:z});
+ var ideal=puttIdealV0(o);
+ return{pts:pts,carry:x,total:x,offline:z,endX:x,endZ:z,
+  holed:holed,lipOut:lip&&!holed,
+  endDistM:holed?0:Math.hypot(x-D,z),minDistM:minDist,
+  speedAtHole:speedAtHole,rollTime:t,holeDistM:D,v0:v0,
+  pacePct:Math.round(v0/ideal*100)};
+}
+window.puttPhysics=puttPhysics;window.puttIdealV0=puttIdealV0;
 var simAnim={raf:null,t0:0};
 function simulateShot(){
  var club=CLUBS[$("simClub").value]||CLUBS.driver;
@@ -5755,10 +5814,15 @@ function simulateShot(){
  var windKmh=parseFloat($("simWind").value),windDir=parseFloat($("simWindDir").value)*Math.PI/180;
  var windX=windKmh/3.6*Math.cos(windDir),windZ=windKmh/3.6*Math.sin(windDir);
  if(challenge==="putt"||$("simClub").value==="putter"){
-  var v0=clamp(clubSpeedKmh/3.6*0.28,0.5,9);
-  var dist=v0*v0/(2*0.55);
-  var pts=[];for(var i=0;i<=40;i++){var d=dist*i/40;pts.push({x:d,y:0,z:Math.tan(dir)*d});}
-  return{pts:pts,carry:dist,total:dist,apex:0,offline:Math.tan(dir)*dist,ballSpeed:Math.round(v0*3.6),putt:true,clubSpeed:clubSpeedKmh};
+  var cfg=window.__puttCfg||{};
+  var holeM=Math.max(.3,(parseFloat($("simTarget").value)||10)*0.9144);
+  var v0=clamp(clubSpeedKmh/3.6*0.28,0.15,7);
+  var pr=puttPhysics({v0:v0,aimDeg:parseFloat($("simDir").value)||0,
+   slope:cfg.slope||0,breakSlope:cfg.breakSlope||0,
+   grainDir:cfg.grainDir||0,stimp:cfg.stimp||10,holeDistM:holeM});
+  pr.putt=true;pr.apex=0;pr.ballSpeed=Math.round(v0*3.6);
+  pr.clubSpeed=clubSpeedKmh;
+  return pr;
  }
  var ballMs=clubSpeedKmh/3.6*club.smash;
  var vx=ballMs*Math.cos(launch)*Math.cos(dir),vy=ballMs*Math.sin(launch),vz=ballMs*Math.cos(launch)*Math.sin(dir);
@@ -5851,6 +5915,8 @@ function windDirLabel(){
  return d+"°";
 }
 function shotScore(r){
+ if(r&&r.putt)return r.holed?100:
+  Math.round(clamp(100-(r.endDistM||0)*3.281*8,5,98));
  var targetYd=parseFloat($("simTarget").value)||150;
  var carryYd=r.carry/0.9144;
  var distErr=Math.abs(carryYd-targetYd);
@@ -5869,7 +5935,17 @@ function updateSimStats(r){
  var d=s?{carry:s.carry,total:s.total,apex:s.apex,offline:s.offline,
    ballSpeed:s.ballSpeed||r.ballSpeed,score:s.score}:r;
  var carryYd=d.carry/0.9144;
- var items=[
+ var items;
+ if(r.putt){
+  var pr2=s&&s.puttResult?s.puttResult:r;
+  items=[
+  ["結果",pr2.holed?"進洞！":("距洞口 "+fmt((pr2.endDistM||0)*3.281,1)+" 呎"),"estimate"],
+  ["滾動距離",fmt(Math.max(0,d.total)*3.281,1)+" 呎","estimate"],
+  ["洞口距離",fmt((pr2.holeDistM||0)*3.281,1)+" 呎","assumed"],
+  ["停球偏離",(d.offline>=0?"右 ":"左 ")+fmt(Math.abs(d.offline)*100,0)+" cm","estimate"],
+  ["力道（相對建議）",(pr2.pacePct||100)+"%","assumed"],
+  ["本球評分",s?d.score+" /100":"尚未推桿","estimate"]];
+ }else items=[
   ["落點距離",fmt(carryYd,0)+" 碼 ±"+Math.round(carryYd*err/100),src==="manual"?"assumed":"estimate"],
   ["總距離",fmt(d.total/0.9144,0)+" 碼","estimate"],
   ["最高點",fmt(d.apex,0)+" m","estimate"],
@@ -5901,6 +5977,9 @@ function recordShot(sourceLabel){
  var shot={carry:r.carry,total:r.total,offline:r.offline,apex:r.apex,score:shotScore(r),
   club:$("simClub").value,source:sourceLabel||$("simSource").value,at:new Date().toISOString(),
   tempo:state.golf?state.golf.tempo:(state.imu?state.imu.tempo:null)};
+ if(r.putt)shot.puttResult={holed:r.holed,lipOut:r.lipOut,
+  endDistM:r.endDistM,holeDistM:r.holeDistM,pacePct:r.pacePct,
+  endX:r.endX,endZ:r.endZ,rollTime:r.rollTime};
  state.shots.push(shot);
  animateShot();renderShots();renderMainInfo();
  return shot;
@@ -5925,7 +6004,8 @@ var CLUB_TARGET_YD={driver:230,wood:205,hybrid:185,iron5:165,iron7:145,
 $("simClub").addEventListener("change",function(){
  var c=CLUBS[this.value];if(!c)return;
  if(this.value==="putter"){$("simChallenge").value="putt";$("simClubSpeed").value=30;}
- else{$("simClubSpeed").value=c.speed;$("simLaunch").value=c.launch;$("simSpin").value=c.spin;}
+ else{if($("simChallenge").value==="putt")$("simChallenge").value="free";
+  $("simClubSpeed").value=c.speed;$("simLaunch").value=c.launch;$("simSpin").value=c.spin;}
  /* target distance follows the club (course mode keeps the hole's
     remaining distance instead) */
  var inCourse=window.Course18&&Course18.state&&Course18.state.active;
@@ -6892,6 +6972,57 @@ function autoSwingTick(lm,m,t){
  autoSwing.buffer.push(frame);
  if(autoSwing.buffer.length>420)autoSwing.buffer.shift();
  var phaseAge=now-autoSwing.phaseSince;
+ /* ---- putting stroke detection: small pendulum, not a full swing.
+    Address still -> hands draw back -> return through address with
+    speed = impact. Power comes from peak hand speed (estimate);
+    direction stays with the aim set on the green. ---- */
+ if(window.__puttActive){
+  var ps=autoSwing.putt||(autoSwing.putt={stage:"wait",addr:null,
+   maxDisp:0,peakFwd:0,since:now});
+  if(autoSwing.phase!=="idle")autoSwingReset("等待推桿準備姿勢");
+  if(ps.stage==="wait"){
+   if(hand.y>0.42&&speed<0.20){
+    if(!autoSwing.stableSince)autoSwing.stableSince=now;
+    if(now-autoSwing.stableSince>700){
+     ps.addr={x:hand.x,y:hand.y};ps.maxDisp=0;ps.peakFwd=0;
+     ps.stage="ready";ps.since=now;
+     setSwingPhase("idle","推桿準備完成 · 小幅擺動");
+     msg($("autoSwingMsg"),"<b>推桿準備完成</b>，小幅鐘擺擺動推桿，力道由手速估計。");
+    }
+   }else autoSwing.stableSince=0;
+  }else{
+   var disp=Math.hypot(hand.x-ps.addr.x,hand.y-ps.addr.y);
+   if(ps.stage==="ready"){
+    ps.maxDisp=Math.max(ps.maxDisp,disp);
+    if(disp>0.030){ps.stage="stroke";ps.since=now;
+     setSwingPhase("idle","推桿中");}
+    else if(now-ps.since>20000){ps.stage="wait";autoSwing.stableSince=0;
+     setSwingPhase("idle","等待推桿準備姿勢");}
+   }else if(ps.stage==="stroke"){
+    if(disp<ps.maxDisp)ps.peakFwd=Math.max(ps.peakFwd,speed);
+    ps.maxDisp=Math.max(ps.maxDisp,disp);
+    if(ps.maxDisp>0.17){
+     ps.stage="wait";autoSwing.stableSince=0;
+     setSwingPhase("idle","幅度太大 · 重新準備");
+     msg($("autoSwingMsg"),"這是全揮桿幅度，推桿請小幅鐘擺擺動。","warn");
+    }else if(ps.maxDisp>0.032&&disp<0.017&&ps.peakFwd>0.16){
+     var power=Math.round(clamp(38+ps.peakFwd*80,42,165));
+     if(window.PuttStudio)PuttStudio.setPowerFromSwing(power);
+     var pshot=recordShot("camera-auto");
+     setSwingPhase("idle","推桿擊球！力道約 "+power+"%");
+     msg($("autoSwingMsg"),"<b>已偵測到推桿</b>：手速估計力道約 "+power+
+      "%（估計），方向依果嶺瞄準設定。");
+     ps.stage="wait";autoSwing.stableSince=0;
+     autoSwing.buffer=[];autoSwing.cooldownUntil=now+2600;
+    }else if(now-ps.since>4200){
+     ps.stage="wait";autoSwing.stableSince=0;
+     setSwingPhase("idle","未完成推桿 · 重新準備");
+    }
+   }
+  }
+  return;
+ }
+ if(autoSwing.putt)autoSwing.putt.stage="wait";
  if(autoSwing.phase==="idle"){
   if(hand.y>0.42&&speed<0.22){
    if(!autoSwing.stableSince)autoSwing.stableSince=now;
@@ -12823,7 +12954,18 @@ var SFX={
    tone({freq:f,dur:.34,gain:.038,at:audio.ctx.currentTime+i*.105,type:"sine"});});
   vibrate([28,45,38]);
  },
- miss:function(){tone({freq:392,to:330,dur:.3,gain:.026,type:"triangle"});}
+ miss:function(){tone({freq:392,to:330,dur:.3,gain:.026,type:"triangle"});},
+ cup:function(){
+  if(!audio.ctx)return;
+  /* ball rattles the cup liner, then drops */
+  [0,.07,.14].forEach(function(at,i){
+   noiseHit({from:1500-i*260,to:700,dur:.045,gain:.05-i*.012,
+    type:"bandpass",q:2.2,attack:.001,
+    at:audio.ctx.currentTime+at});});
+  tone({freq:196,to:92,dur:.22,gain:.09,type:"sine",attack:.002,
+   at:audio.ctx.currentTime+.17});
+  vibrate([30,50,60]);
+ }
 };
 function playUi(kind){
  if(!ensureAudio())return;
@@ -13065,6 +13207,7 @@ var S={ready:false,failed:false,renderer:null,scene:null,camera:null,canvas:null
  lastTarget:null,lastParams:"",lastShotCount:-1,lastFrame:performance.now(),fpsEma:16,
  quality:"high",degraded:0,startedAt:performance.now(),textures:{},
  courseView:false,rangeGroup:null,courseGroup:null,courseHoleKey:null,
+ puttView:false,puttGroup:null,puttHole:null,puttDist:4.5,puttKey:"",
  backdropMesh:null,setCourseView:null};
 function canvasTexture(w,h,draw){
  var c=document.createElement("canvas");c.width=w;c.height=h;
@@ -13087,11 +13230,26 @@ function speckle(ctx,w,h,count,colors,size,alpha){
  }
  ctx.globalAlpha=1;
 }
+function bladeStrokes(ctx,w,h,count,colors,len,alpha,seed){
+ /* thousands of short tapered grass blades: the near-field grain that
+    reads as turf instead of flat paint */
+ ctx.lineCap="round";
+ for(var i=0;i<count;i++){
+  var x=rand(i*3+seed)*w,y=rand(i*5+seed+2)*h;
+  var l=len*(.55+rand(i*7+seed)*.9),lean=(rand(i*11+seed)-.5)*l*.55;
+  ctx.globalAlpha=alpha*(.35+rand(i*13+seed)*.65);
+  ctx.strokeStyle=colors[Math.floor(rand(i*17+seed)*colors.length)%colors.length];
+  ctx.lineWidth=.8+rand(i*19+seed)*1.3;
+  ctx.beginPath();ctx.moveTo(x,y);
+  ctx.quadraticCurveTo(x+lean*.4,y-l*.6,x+lean,y-l);ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+}
 function groundTexture(){
  return canvasTexture(2048,1536,function(ctx,w,h){
   var grad=ctx.createLinearGradient(0,0,0,h);
-  grad.addColorStop(0,"#55684a");grad.addColorStop(.34,"#475f3e");
-  grad.addColorStop(.72,"#3d5638");grad.addColorStop(1,"#334c31");
+  grad.addColorStop(0,"#4c5e42");grad.addColorStop(.34,"#40543a");
+  grad.addColorStop(.72,"#374e34");grad.addColorStop(1,"#2e442d");
   ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
   var i,x,y,r;
   /* large tonal variation: dry / lush patches, never flat */
@@ -13118,7 +13276,7 @@ function groundTexture(){
   var stripes=10;
   for(i=0;i<stripes;i++){
    var x0=-22+i*(44/stripes),x1=x0+44/stripes;
-   ctx.fillStyle=i%2?"#49663e":"#445f3a";
+   ctx.fillStyle=i%2?"#435e39":"#3d5635";
    ctx.beginPath();
    ctx.moveTo(X(x0*.88),Y(330));ctx.lineTo(X(x1*.88),Y(330));
    ctx.lineTo(X(x1),Y(-28));ctx.lineTo(X(x0),Y(-28));ctx.closePath();ctx.fill();
@@ -13147,50 +13305,64 @@ function groundTexture(){
    ctx.beginPath();ctx.ellipse(x,y,r,r*.34,rand(i)*3,0,Math.PI*2);ctx.fill();
   }
   /* fine grass grain, two scales */
-  speckle(ctx,w,h,15000,["#6d8a54","#2e5230","#8aa468","#243f28","#a8b47c"],2.0,.055);
-  speckle(ctx,w,h,7000,["#7d9a5e","#355a34","#5c7a48"],3.4,.04);
+  speckle(ctx,w,h,22000,["#637f4e","#2a4c2c","#7d9663","#203c24","#97a672"],2.0,.075);
+  speckle(ctx,w,h,9000,["#718f56","#315434","#546f42"],3.4,.055);
+  bladeStrokes(ctx,w,h,26000,["#5c7a48","#2e5230","#7d9a5e","#243f28","#8aa468"],7,.16,101);
+  bladeStrokes(ctx,w,h,9000,["#a8b47c","#c2c48e","#6d8a54"],9,.10,707);
   var fog=ctx.createLinearGradient(0,0,0,h*.36);
   fog.addColorStop(0,"rgba(196,216,208,.34)");fog.addColorStop(1,"rgba(196,216,208,0)");
   ctx.fillStyle=fog;ctx.fillRect(0,0,w,h*.36);
  });
 }
 function greenTexture(){
- return canvasTexture(512,512,function(ctx,w,h){
+ return canvasTexture(768,768,function(ctx,w,h){
   var g=ctx.createRadialGradient(w*.36,h*.32,20,w/2,h/2,w*.60);
-  g.addColorStop(0,"#6d9a58");g.addColorStop(.62,"#557f47");g.addColorStop(1,"#40663a");
+  g.addColorStop(0,"#648c52");g.addColorStop(.62,"#4e7442");g.addColorStop(1,"#3a5c34");
   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-  for(var i=0;i<10;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.045)":"rgba(0,45,12,.04)";
-   ctx.fillRect(i*w/10,0,w/10,h);}
-  for(i=0;i<10;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.02)":"rgba(0,45,12,.02)";
-   ctx.fillRect(0,i*h/10,w,h/10);}
-  speckle(ctx,w,h,5200,["#86b06c","#3d7038","#a9c184","#2f5c30"],1.7,.055);
+  for(var i=0;i<12;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.05)":"rgba(0,45,12,.045)";
+   ctx.fillRect(i*w/12,0,w/12,h);}
+  for(i=0;i<12;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.022)":"rgba(0,45,12,.022)";
+   ctx.fillRect(0,i*h/12,w,h/12);}
+  speckle(ctx,w,h,15000,["#7aa364","#386636","#9cb57c","#2a522c"],1.8,.07);
+  bladeStrokes(ctx,w,h,11000,["#6d9a58","#3d7038","#86b06c","#2f5c30"],6,.15,313);
  });
 }
 function fairwayTexture(){
- return canvasTexture(512,512,function(ctx,w,h){
+ return canvasTexture(768,768,function(ctx,w,h){
   var bands=9;
   for(var i=0;i<bands;i++){
-   ctx.fillStyle=i%2?"#4c7240":"#436538";
+   ctx.fillStyle=i%2?"#46653c":"#3f5c36";
    ctx.fillRect(i*w/bands,0,w/bands+1,h);
   }
-  for(i=0;i<8;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.020)":"rgba(0,40,10,.020)";
+  for(i=0;i<8;i++){ctx.fillStyle=i%2?"rgba(255,255,235,.022)":"rgba(0,40,10,.022)";
    ctx.fillRect(0,i*h/8,w,h/8);}
-  speckle(ctx,w,h,9000,["#6d9a52","#3a5f30","#86b06c","#2f5228"],1.8,.06);
- });
-}
-function roughTexture(){
- return canvasTexture(512,512,function(ctx,w,h){
-  ctx.fillStyle="#36522f";ctx.fillRect(0,0,w,h);
-  for(var i=0;i<130;i++){
-   var x=rand(i*3)*w,y=rand(i*5+2)*h,r=24+rand(i*7)*110;
+  /* worn / lush patches break the stripe regularity */
+  for(i=0;i<170;i++){
+   var x=rand(i*3)*w,y=rand(i*5+2)*h,r=26+rand(i*7)*130;
    var g=ctx.createRadialGradient(x,y,2,x,y,r);
-   g.addColorStop(0,rand(i*11)>.6?"rgba(120,128,72,.13)":"rgba(22,48,26,.16)");
+   g.addColorStop(0,rand(i*11)>.72?"rgba(152,142,84,.10)":(rand(i*13)>.5?"rgba(96,124,70,.10)":"rgba(24,52,28,.12)"));
    g.addColorStop(1,"rgba(0,0,0,0)");
    ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*.42,rand(i)*3,0,Math.PI*2);ctx.fill();
   }
-  for(i=0;i<6;i++){ctx.fillStyle=i%2?"rgba(255,255,225,.016)":"rgba(0,32,8,.022)";
+  speckle(ctx,w,h,20000,["#637f4e","#33552e","#7d9663","#274a26"],1.9,.075);
+  bladeStrokes(ctx,w,h,13000,["#5c7a48","#2e5230","#7d9a5e","#8aa468"],7,.16,419);
+ });
+}
+function roughTexture(){
+ return canvasTexture(768,768,function(ctx,w,h){
+  ctx.fillStyle="#314c2c";ctx.fillRect(0,0,w,h);
+  for(var i=0;i<210;i++){
+   var x=rand(i*3)*w,y=rand(i*5+2)*h,r=24+rand(i*7)*150;
+   var g=ctx.createRadialGradient(x,y,2,x,y,r);
+   g.addColorStop(0,rand(i*11)>.6?"rgba(116,122,68,.14)":"rgba(18,42,22,.17)");
+   g.addColorStop(1,"rgba(0,0,0,0)");
+   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r,r*.42,rand(i)*3,0,Math.PI*2);ctx.fill();
+  }
+  for(i=0;i<6;i++){ctx.fillStyle=i%2?"rgba(255,255,225,.014)":"rgba(0,32,8,.02)";
    ctx.fillRect(0,i*h/6,w,h/6);ctx.fillRect(i*w/6,0,w/6,h);}
-  speckle(ctx,w,h,11000,["#5c7a48","#2a4a2c","#7d9a5e","#1f3d24"],2.0,.07);
+  speckle(ctx,w,h,22000,["#546f42","#244428","#718f56","#1a3520"],2.1,.085);
+  bladeStrokes(ctx,w,h,14000,["#4d6b3e","#244428","#637f4e","#7d9663"],10,.18,521);
+  bladeStrokes(ctx,w,h,5000,["#a8b47c","#c2c48e"],13,.10,929);
  });
 }
 function contactShadowTexture(){
@@ -13204,15 +13376,20 @@ function contactShadowTexture(){
  });
 }
 function shrubTexture(){
- return canvasTexture(384,256,function(ctx,w,h){
+ return canvasTexture(512,340,function(ctx,w,h){
   ctx.clearRect(0,0,w,h);
-  for(var i=0;i<1500;i++){
-   var a=rand(i*3)*Math.PI*2,r=Math.pow(rand(i*5),.62);
-   var x=w/2+Math.cos(a)*r*w*.46,y=h*.58+Math.sin(a)*r*h*.40;
-   if(y>h*.96)continue;
-   ctx.fillStyle=["#1d4d28","#2a6331","#3d7d3c","#5b964b"][Math.floor(rand(i*7)*4)%4];
-   ctx.globalAlpha=.55+rand(i*11)*.45;
-   ctx.beginPath();ctx.ellipse(x,y,5+rand(i*13)*13,3+rand(i*17)*7,rand(i)*3,0,Math.PI*2);ctx.fill();
+  var lobes=[[.34,.58,.30],[.58,.46,.34],[.74,.62,.26],[.48,.70,.30]];
+  for(var i=0;i<3400;i++){
+   var L=lobes[Math.floor(rand(i*3)*lobes.length)%lobes.length];
+   var a=rand(i*5)*Math.PI*2,r=Math.pow(rand(i*7),.6);
+   var x=w*L[0]+Math.cos(a)*r*w*L[2],y=h*L[1]+Math.sin(a)*r*h*L[2]*.82;
+   if(y>h*.97||x<2||x>w-2)continue;
+   var sunlit=clamp((.6-x/w)+(.55-y/h),-1,1);
+   ctx.fillStyle=sunlit>.25?["#3d7038","#4d8444","#5d9450"][Math.floor(rand(i*11)*3)%3]
+    :(sunlit>-.15?["#2a5a30","#356b36","#2f6134"][Math.floor(rand(i*11)*3)%3]
+    :["#183d22","#1f4a28","#244f2c"][Math.floor(rand(i*11)*3)%3]);
+   ctx.globalAlpha=.5+rand(i*13)*.5;
+   ctx.beginPath();ctx.ellipse(x,y,3.5+rand(i*17)*8,2.4+rand(i*19)*5,rand(i)*3,0,Math.PI*2);ctx.fill();
   }
   ctx.globalAlpha=1;
  });
@@ -13253,48 +13430,79 @@ function signTexture(yards){
  });
 }
 function broadleafTexture(){
- /* leaf-cluster canopy: thousands of small clusters, irregular silhouette,
-    sunlit top-left, shaded core — volume instead of flat blobs */
+ /* multi-lobe canopy: thousands of small leaf clusters in overlapping
+    lobes, irregular silhouette with gaps, sunlit top-left, shaded core,
+    tapered trunk with branchlets — a tree, not a lollipop */
  return canvasTexture(640,768,function(ctx,w,h){
   ctx.clearRect(0,0,w,h);
-  /* trunk + branches */
-  ctx.strokeStyle="#3e2f22";ctx.lineCap="round";
-  ctx.lineWidth=17;ctx.beginPath();ctx.moveTo(w*.50,h);ctx.quadraticCurveTo(w*.49,h*.72,w*.50,h*.52);ctx.stroke();
-  ctx.lineWidth=9;
-  [[.50,.60,.30,.38],[.50,.62,.71,.34],[.50,.54,.38,.26],[.50,.54,.64,.24],[.50,.58,.50,.30]]
-  .forEach(function(b){ctx.beginPath();ctx.moveTo(w*b[0],h*b[1]);
-   ctx.quadraticCurveTo(w*((b[0]+b[2])/2),h*((b[1]+b[3])/2+.03),w*b[2],h*b[3]);ctx.stroke();});
+  /* trunk: tapered, slight lean, bark strokes */
+  ctx.fillStyle="#3a2c1f";
+  ctx.beginPath();
+  ctx.moveTo(w*.478,h);ctx.quadraticCurveTo(w*.488,h*.74,w*.494,h*.54);
+  ctx.lineTo(w*.512,h*.54);ctx.quadraticCurveTo(w*.514,h*.76,w*.526,h);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(20,14,8,.55)";ctx.lineCap="round";
+  for(var bi=0;bi<26;bi++){
+   ctx.lineWidth=1+rand(bi*3)*1.6;
+   var bx=w*(.484+rand(bi*5)*.034),by=h*(.58+rand(bi*7)*.4);
+   ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+(rand(bi*11)-.5)*7,by+14+rand(bi*13)*26);ctx.stroke();
+  }
+  /* main branches + branchlets */
+  var branches=[[.50,.58,.26,.36],[.50,.60,.74,.32],[.50,.53,.36,.22],
+   [.50,.53,.66,.20],[.50,.56,.50,.26],[.50,.62,.18,.46],[.50,.62,.82,.44]];
+  branches.forEach(function(b,idx){
+   ctx.strokeStyle="#3e2f22";ctx.lineWidth=10-idx*.7;
+   ctx.beginPath();ctx.moveTo(w*b[0],h*b[1]);
+   ctx.quadraticCurveTo(w*((b[0]+b[2])/2),h*((b[1]+b[3])/2+.035),w*b[2],h*b[3]);ctx.stroke();
+   ctx.lineWidth=3.2;
+   for(var t2=0;t2<4;t2++){
+    var fx=b[2]+(rand(idx*40+t2*3)-.5)*.17,fy=b[3]-(.03+rand(idx*40+t2*5)*.11);
+    ctx.beginPath();ctx.moveTo(w*b[2],h*b[3]);
+    ctx.quadraticCurveTo(w*((b[2]+fx)/2),h*((b[3]+fy)/2),w*fx,h*fy);ctx.stroke();
+   }
+  });
+  /* canopy lobes */
+  var lobes=[[.50,.30,.30,.235],[.30,.40,.20,.165],[.71,.38,.21,.175],
+   [.42,.19,.20,.14],[.62,.20,.18,.13],[.24,.52,.13,.10],[.78,.52,.13,.10]];
+  var voids=[[.40,.34,.075],[.63,.44,.065],[.55,.16,.06]];
   var clusters=[];
-  for(var i=0;i<2600;i++){
-   var a=rand(i*3+1)*Math.PI*2;
-   var rr=Math.pow(rand(i*5+2),.55);
-   var cx=w*.50+Math.cos(a)*rr*w*.42;
-   var cy=h*.335+Math.sin(a)*rr*h*.285;
-   /* irregular edge: reject some outer clusters */
-   if(rr>.82&&rand(i*7)>.55)continue;
-   clusters.push({x:cx,y:cy,r:5+rand(i*11)*15,d:rr,seed:i});
+  for(var i=0;i<4200;i++){
+   var L=lobes[Math.floor(rand(i*3+1)*lobes.length)%lobes.length];
+   var a=rand(i*5+2)*Math.PI*2,rr=Math.pow(rand(i*7+3),.58);
+   var cx=w*L[0]+Math.cos(a)*rr*w*L[2];
+   var cy=h*L[1]+Math.sin(a)*rr*h*L[3];
+   if(rr>.84&&rand(i*11)>.5)continue;
+   var inVoid=false;
+   for(var vi=0;vi<voids.length;vi++){
+    if(Math.hypot(cx/w-voids[vi][0],(cy/h-voids[vi][1])*1.25)<voids[vi][2]){inVoid=true;break;}
+   }
+   if(inVoid&&rand(i*13)>.22)continue;
+   clusters.push({x:cx,y:cy,r:3.2+rand(i*17)*9.5,d:rr,seed:i});
   }
   clusters.sort(function(a,b){return b.d-a.d;});
-  var dark=["#1c3d24","#22492a","#2a5630"],mid=["#2f6134","#386f3a","#417a3e"],
-      lit=["#4d8a44","#5d9a4c","#71a856","#87b564"];
+  var dark=["#17371f","#1d4226","#234b2b"],mid=["#28552f","#306136","#386c39"],
+      lit=["#41763c","#4d8444","#5d9450","#6fa35a"];
   clusters.forEach(function(c){
-   var sunlit=clamp((.62-(c.x/w))+(.42-(c.y/h)),-1,1);
-   var pal=sunlit>.28?lit:(sunlit>-.12?mid:dark);
-   if(c.d>.9&&rand(c.seed*13)>.6)pal=mid;
-   ctx.globalAlpha=.55+rand(c.seed*17)*.45;
-   ctx.fillStyle=pal[Math.floor(rand(c.seed*19)*pal.length)%pal.length];
+   var sunlit=clamp((.60-(c.x/w))+(.40-(c.y/h)),-1,1);
+   var pal=sunlit>.30?lit:(sunlit>-.14?mid:dark);
+   if(c.d>.92&&rand(c.seed*19)>.62)pal=mid;
+   ctx.globalAlpha=.5+rand(c.seed*23)*.5;
+   ctx.fillStyle=pal[Math.floor(rand(c.seed*29)*pal.length)%pal.length];
    ctx.beginPath();
-   ctx.ellipse(c.x,c.y,c.r,c.r*(.62+rand(c.seed*23)*.4),rand(c.seed)*3,0,Math.PI*2);
+   ctx.ellipse(c.x,c.y,c.r,c.r*(.6+rand(c.seed*31)*.42),rand(c.seed)*3,0,Math.PI*2);
    ctx.fill();
   });
-  /* sparkle highlights on sun side */
-  for(i=0;i<520;i++){
-   var hx=w*(.14+rand(i*29)*.52),hy=h*(.07+rand(i*31)*.42);
-   var dd=Math.hypot((hx/w-.5)/.42,(hy/h-.335)/.285);
-   if(dd>1)continue;
-   ctx.globalAlpha=.16+rand(i*37)*.3;
-   ctx.fillStyle=rand(i*41)>.5?"#9cc47a":"#c4d89a";
-   ctx.beginPath();ctx.ellipse(hx,hy,3+rand(i*43)*6,2+rand(i*47)*4,rand(i)*3,0,Math.PI*2);ctx.fill();
+  /* leaf sparkle on the sun side + deep shade pockets */
+  for(i=0;i<900;i++){
+   var hx=w*(.10+rand(i*37)*.58),hy=h*(.05+rand(i*41)*.46);
+   ctx.globalAlpha=.14+rand(i*43)*.3;
+   ctx.fillStyle=rand(i*47)>.45?"#8fb573":"#b3c98d";
+   ctx.beginPath();ctx.ellipse(hx,hy,2+rand(i*53)*4.5,1.4+rand(i*59)*3,rand(i)*3,0,Math.PI*2);ctx.fill();
+  }
+  for(i=0;i<500;i++){
+   var sx=w*(.34+rand(i*61)*.56),sy=h*(.30+rand(i*67)*.34);
+   ctx.globalAlpha=.16+rand(i*71)*.26;ctx.fillStyle="#102a17";
+   ctx.beginPath();ctx.ellipse(sx,sy,3+rand(i*73)*7,2+rand(i*79)*4.5,rand(i)*3,0,Math.PI*2);ctx.fill();
   }
   ctx.globalAlpha=1;
  });
@@ -13322,9 +13530,9 @@ function backdropTexture(){
    }
    ctx.restore();ctx.globalAlpha=1;
   }
-  ridge(h*.64,h*.065,1.7,"rgba(96,124,136,.82)",.045);
-  ridge(h*.725,h*.05,4.2,"rgba(64,94,80,.95)",.06);
-  ridge(h*.79,h*.038,7.9,"rgba(46,76,56,.98)",.07);
+  ridge(h*.64,h*.065,1.7,"rgba(116,140,150,.72)",.04);
+  ridge(h*.725,h*.05,4.2,"rgba(72,102,90,.92)",.055);
+  ridge(h*.79,h*.038,7.9,"rgba(42,70,52,.98)",.07);
   /* distant treeline: individual canopy bumps, two depths */
   function treeline(baseY,scale,color,seed){
    ctx.fillStyle=color;
@@ -13337,8 +13545,8 @@ function backdropTexture(){
    }
    ctx.fillRect(0,baseY+6*scale,w,h-baseY);
   }
-  treeline(h*.845,.82,"#33573c",3);
-  treeline(h*.895,1.15,"#26452f",11);
+  treeline(h*.845,.82,"#2c4e34",3);
+  treeline(h*.895,1.15,"#203e29",11);
   /* canopy speckle */
   for(var i=0;i<1600;i++){
    var x=rand(i*3)*w,y=h*.80+rand(i*5)*h*.20;
@@ -13354,41 +13562,43 @@ function backdropTexture(){
  });
 }
 function pineTexture(){
- /* layered jagged branches with needle strokes, lit left / shaded right */
- return canvasTexture(512,768,function(ctx,w,h){
+ /* irregular layered tiers with needle strokes, lit left / shaded right,
+    gaps between tiers so sky shows through like a real conifer */
+ return canvasTexture(512,736,function(ctx,w,h){
   ctx.clearRect(0,0,w,h);
-  ctx.fillStyle="#38291c";ctx.fillRect(w*.487,h*.70,w*.026,h*.30);
-  var tiers=9;
+  ctx.fillStyle="#33261a";
+  ctx.beginPath();ctx.moveTo(w*.486,h);ctx.lineTo(w*.494,h*.62);
+  ctx.lineTo(w*.508,h*.62);ctx.lineTo(w*.518,h);ctx.closePath();ctx.fill();
+  var tiers=11;
   for(var i=0;i<tiers;i++){
    var t=i/(tiers-1);
-   var yTop=h*(.03+t*.60),yBot=yTop+h*.19;
-   var half=w*(.07+t*.40);
-   /* jagged tier silhouette */
-   ctx.beginPath();ctx.moveTo(w/2,yTop);
-   var steps=9;
+   var yTop=h*(.025+t*.615),yBot=yTop+h*(.15+rand(i*7)*.035);
+   var half=w*(.055+t*.40)*(0.92+rand(i*11)*.16);
+   var cx=w*(.5+(rand(i*13)-.5)*.035);
+   ctx.beginPath();ctx.moveTo(cx,yTop);
+   var steps=11;
    for(var s2=1;s2<=steps;s2++){
     var fx=s2/steps;
-    ctx.lineTo(w/2+half*fx,yTop+(yBot-yTop)*Math.pow(fx,.8)+(s2%2?7:-3));
+    ctx.lineTo(cx+half*fx,yTop+(yBot-yTop)*Math.pow(fx,.82)+(s2%2?8:-4)+rand(i*30+s2)*5);
    }
-   ctx.quadraticCurveTo(w/2,yBot+h*.045,w/2-half,yBot);
+   ctx.quadraticCurveTo(cx,yBot+h*.05,cx-half,yBot);
    for(s2=steps-1;s2>=0;s2--){
     var fx2=s2/steps;
-    ctx.lineTo(w/2-half*fx2,yTop+(yBot-yTop)*Math.pow(fx2,.8)+(s2%2?7:-3));
+    ctx.lineTo(cx-half*fx2,yTop+(yBot-yTop)*Math.pow(fx2,.82)+(s2%2?8:-4)+rand(i*40+s2)*5);
    }
    ctx.closePath();
-   var g=ctx.createLinearGradient(w/2-half,0,w/2+half,0);
-   g.addColorStop(0,"#2c5a34");g.addColorStop(.42,"#22492a");g.addColorStop(1,"#162f1e");
+   var g=ctx.createLinearGradient(cx-half,0,cx+half,0);
+   g.addColorStop(0,"#2a5634");g.addColorStop(.42,"#1f4429");g.addColorStop(1,"#132c1c");
    ctx.fillStyle=g;ctx.fill();
-   /* needle strokes */
-   for(var n=0;n<190;n++){
-    var nx=w/2+(rand(i*300+n*3)-.5)*2*half*.92;
-    var ny=yTop+rand(i*300+n*5)*(yBot-yTop)*.95;
-    var lit=nx<w/2;
-    ctx.globalAlpha=.18+rand(n*7+i)*.34;
-    ctx.strokeStyle=lit?(rand(n*11)>.5?"#4d8a4c":"#6aa45c"):"#12281a";
-    ctx.lineWidth=1.6+rand(n*13)*1.6;
+   for(var n=0;n<300;n++){
+    var nx=cx+(rand(i*400+n*3)-.5)*2*half*.94;
+    var ny=yTop+rand(i*400+n*5)*(yBot-yTop)*.98;
+    var lit=nx<cx;
+    ctx.globalAlpha=.16+rand(n*7+i)*.36;
+    ctx.strokeStyle=lit?(rand(n*11)>.5?"#437a46":"#5d9450"):"#0f2416";
+    ctx.lineWidth=1.5+rand(n*13)*1.7;
     ctx.beginPath();ctx.moveTo(nx,ny);
-    ctx.lineTo(nx+(nx<w/2?-1:1)*(5+rand(n*17)*9),ny+4+rand(n*19)*7);ctx.stroke();
+    ctx.lineTo(nx+(nx<cx?-1:1)*(5+rand(n*17)*10),ny+4+rand(n*19)*8);ctx.stroke();
    }
    ctx.globalAlpha=1;
   }
@@ -13403,15 +13613,30 @@ function glowTexture(){
  });
 }
 function cloudTexture(){
- return canvasTexture(512,256,function(ctx,w,h){
+ return canvasTexture(640,320,function(ctx,w,h){
   ctx.clearRect(0,0,w,h);
-  for(var i=0;i<46;i++){
-   var x=w*(.12+rand(i*3)*.76),y=h*(.34+rand(i*5)*.34),r=28+rand(i*7)*76;
-   var g=ctx.createRadialGradient(x,y-r*.25,2,x,y,r);
-   g.addColorStop(0,"rgba(255,255,255,.30)");g.addColorStop(.65,"rgba(244,249,252,.13)");
-   g.addColorStop(1,"rgba(255,255,255,0)");
-   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,r*1.55,r*.48,0,0,Math.PI*2);ctx.fill();
+  var puffs=[];
+  for(var i=0;i<34;i++){
+   puffs.push({x:w*(.14+rand(i*3)*.72),y:h*(.36+rand(i*5)*.30),
+    r:26+rand(i*7)*74,seed:i});
   }
+  puffs.sort(function(a,b){return a.y-b.y;});
+  puffs.forEach(function(pf){
+   /* shaded base */
+   var g=ctx.createRadialGradient(pf.x,pf.y+pf.r*.18,2,pf.x,pf.y+pf.r*.22,pf.r*1.25);
+   g.addColorStop(0,"rgba(168,184,198,.34)");
+   g.addColorStop(.7,"rgba(190,204,216,.16)");
+   g.addColorStop(1,"rgba(200,214,226,0)");
+   ctx.fillStyle=g;ctx.beginPath();
+   ctx.ellipse(pf.x,pf.y+pf.r*.20,pf.r*1.6,pf.r*.5,0,0,Math.PI*2);ctx.fill();
+   /* lit top */
+   var g2=ctx.createRadialGradient(pf.x-pf.r*.25,pf.y-pf.r*.42,2,pf.x,pf.y,pf.r*1.15);
+   g2.addColorStop(0,"rgba(255,255,255,.42)");
+   g2.addColorStop(.62,"rgba(248,251,253,.20)");
+   g2.addColorStop(1,"rgba(255,255,255,0)");
+   ctx.fillStyle=g2;ctx.beginPath();
+   ctx.ellipse(pf.x,pf.y,pf.r*1.55,pf.r*.52,0,0,Math.PI*2);ctx.fill();
+  });
  });
 }
 function addGrassDetail(material){
@@ -13466,7 +13691,8 @@ function updateRibbon(mesh,points){
  mesh.geometry.setDrawRange(0,Math.max(0,(n-1)*6));
  mesh.visible=n>1;
 }
-function shotPoint(p){return new THREE.Vector3(p.z,Math.max(.08,p.y),-p.x);}
+function shotPoint(p){return new THREE.Vector3(p.z,
+ Math.max(S.puttView?.15:.08,p.y),-p.x);}
 function buildScene(){
  if(!window.THREE)throw new Error("Three.js unavailable");
  var lite=$("simLite")&&$("simLite").checked;
@@ -13493,7 +13719,7 @@ function buildScene(){
  renderer.domElement.setAttribute("aria-label","擬真 3D 球場與練習場，可拖曳環顧");
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.02;
+ renderer.toneMappingExposure=1.0;
  if("useLegacyLights" in renderer)renderer.useLegacyLights=false;
  renderer.shadowMap.enabled=S.quality!=="low";
  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -13503,7 +13729,7 @@ function buildScene(){
  sceneStage.insertBefore(renderer.domElement,sceneGrade);
  S.renderer=renderer;S.canvas=renderer.domElement;
  var scene=new THREE.Scene();
- scene.fog=new THREE.Fog(0xb8cdc6,95,395);
+ scene.fog=new THREE.Fog(0xb4c8c2,78,365);
  S.scene=scene;
  S.camera=new THREE.PerspectiveCamera(43,16/9,.5,900); /* near .5 keeps far-plaque depth precise */
  S.camPos=new THREE.Vector3(0,3.5,12.8);
@@ -13554,12 +13780,17 @@ function buildScene(){
    "vec3 col=mix(horizonColor,midColor,smoothstep(0.0,0.24,h));",
    "col=mix(col,topColor,smoothstep(0.18,0.72,h));",
    "float sun=max(dot(d,normalize(sunDirection)),0.0);",
-   "col+=sunColor*(pow(sun,420.0)*1.7+pow(sun,24.0)*0.28+pow(sun,4.0)*0.08);",
+   "col+=sunColor*(pow(sun,900.0)*1.5+pow(sun,28.0)*0.24+pow(sun,4.0)*0.07);",
    "vec2 cuv=d.xz/(abs(d.y)+0.24);",
-   "float cloud=fbm(cuv*1.35+vec2(uTime*0.0012,0.0));",
-   "float cmask=smoothstep(0.58,0.82,cloud)*smoothstep(0.015,0.16,d.y)*cloudAmount;",
-   "vec3 cloudCol=mix(horizonColor,vec3(1.0),0.72)+sunColor*pow(sun,3.0)*0.12;",
-   "col=mix(col,cloudCol,cmask*0.72);",
+   "float cloud=fbm(cuv*1.15+vec2(uTime*0.0012,0.0));",
+   "float detail=fbm(cuv*3.4-vec2(uTime*0.0007,0.0));",
+   "float cover=cloud*0.72+detail*0.38;",
+   "float cmask=smoothstep(0.55,0.86,cover)*smoothstep(0.015,0.16,d.y)*cloudAmount;",
+   "float shade=smoothstep(0.86,0.55,cover);",
+   "vec3 cloudCol=mix(vec3(0.72,0.78,0.84),vec3(1.02),shade*0.85);",
+   "cloudCol=mix(horizonColor,cloudCol,0.82)+sunColor*pow(sun,3.0)*0.14;",
+   "col=mix(col,cloudCol,cmask*0.80);",
+   "col=mix(col,horizonColor,smoothstep(0.10,0.0,d.y)*0.55);",
    "gl_FragColor=vec4(col,1.0);}"
   ].join("\n")
  }));
@@ -13601,8 +13832,8 @@ function buildScene(){
   pmrem.dispose();
  }catch(e){}
  /* lights */
- S.hemi=new THREE.HemisphereLight(0xbdd3e8,0x44583c,.58);scene.add(S.hemi);
- S.sun=new THREE.DirectionalLight(0xffeecb,3.05);
+ S.hemi=new THREE.HemisphereLight(0xbdd3e8,0x3e5238,.50);scene.add(S.hemi);
+ S.sun=new THREE.DirectionalLight(0xfff0d2,3.25);
  S.sun.position.set(88,132,42);
  S.sun.castShadow=S.quality!=="low";
  var shadowRes=S.quality==="high"?4096:2048;
@@ -13662,8 +13893,10 @@ function buildScene(){
  ground.rotation.x=-Math.PI/2;ground.position.z=-175;ground.receiveShadow=true;rangeGroup.add(ground);
 
  /* side hills for parallax when looking around */
- var hillMat=addGrassDetail(new THREE.MeshStandardMaterial({color:0x40583e,roughness:1}),18,.42);
- var hillMatFar=new THREE.MeshStandardMaterial({color:0x5d7468,roughness:1});
+ var hillTex=roughTexture();hillTex.wrapS=hillTex.wrapT=THREE.RepeatWrapping;
+ hillTex.repeat.set(30,30);
+ var hillMat=new THREE.MeshStandardMaterial({map:hillTex,color:0x9db08e,roughness:1});
+ var hillMatFar=new THREE.MeshStandardMaterial({map:hillTex,color:0xaebfae,roughness:1});
  [-1,1].forEach(function(side){
   var far=new THREE.Mesh(new THREE.SphereGeometry(210,28,16),hillMatFar);
   far.scale.set(1.5,.24,.85);far.position.set(side*420,-16,-430);
@@ -13767,25 +14000,33 @@ function buildScene(){
 
  /* trees: real-photo broadleaf billboards + procedural pines, crossed for volume */
  function scatterTrees(){
+  /* groves, not a wall: cluster centres with gaps, mixed heights and
+     species, so the tree line reads planted/woodland, not tiled */
   var positions=[];
-  var count=S.quality==="high"?118:(S.quality==="medium"?88:52);
-  for(var i=0;i<count;i++){
-   var side=i%2?1:-1;
-   var z=-26-Math.pow(rand(i*3+1),.82)*308;
-   var x=side*(40+rand(i*5+2)*30+Math.max(0,-z-190)*.08);
-   var h=(7.2+rand(i*7+3)*5.4)*clamp((-z)/90,.72,1.12);
-   positions.push({x:x,z:z,h:h,rot:(rand(i*11)-.5)*.72,tint:.70+rand(i*13)*.30,
-    pine:rand(i*17)>.58});
+  var groves=S.quality==="high"?30:(S.quality==="medium"?24:16);
+  for(var g2=0;g2<groves;g2++){
+   var side=g2%2?1:-1;
+   var gz=-24-Math.pow(rand(g2*3+1),.85)*300;
+   var gx=side*(42+rand(g2*5+2)*34+Math.max(0,-gz-190)*.10);
+   var inGrove=2+Math.floor(rand(g2*7+3)*5);
+   var grovePine=rand(g2*11)>.62;
+   for(var i=0;i<inGrove;i++){
+    var z=gz+(rand(g2*40+i*3)-.5)*26;
+    var x=gx+(rand(g2*40+i*5)-.5)*17;
+    if(Math.abs(x)<36)x=side*36;
+    var h=(6.4+rand(g2*40+i*7)*6.6)*clamp((-z)/90,.7,1.14);
+    positions.push({x:x,z:z,h:h,rot:(rand(g2*40+i*11)-.5)*.9,
+     tint:.58+rand(g2*40+i*13)*.44,
+     pine:grovePine?rand(g2*40+i*17)>.3:rand(g2*40+i*17)>.72});
+   }
   }
-  /* distant side clusters */
-  for(var j=0;j<(S.quality==="low"?18:34);j++){
+  for(var j=0;j<(S.quality==="low"?18:36);j++){
    var s=j%2?1:-1;
-   positions.push({x:s*(92+rand(j*19)*105),z:-245-rand(j*23)*105,
-    h:13+rand(j*29)*10,rot:(rand(j*31)-.5)*.8,tint:.72+rand(j*37)*.3,pine:rand(j*41)>.42});
+   positions.push({x:s*(94+rand(j*19)*108),z:-242-rand(j*23)*108,
+    h:12+rand(j*29)*11,rot:(rand(j*31)-.5)*.9,tint:.6+rand(j*37)*.36,pine:rand(j*41)>.4});
   }
   return positions;
  }
- var treePositions=scatterTrees();
  function instancedBillboards(list,texture,aspect,crossed,parent){
   /* gently curved card: normals sweep across the canopy so the sun
      models a lit side and a shaded side instead of one flat tone */
@@ -13813,7 +14054,7 @@ function buildScene(){
     sc.set(t.h*aspect*(layer===1?.86:layer===2?.74:1),
      t.h*(layer===2?.94:1),1);
     m.compose(p,q,sc);mesh.setMatrixAt(idx,m);
-    col.setRGB(t.tint*(layer?.94:1),t.tint*(layer?.96:1),t.tint*(layer?.94:1));
+    col.setRGB(t.tint*(layer?.93:1)*(0.94+((t.x*7+t.z*3)%1)*.10),t.tint*(layer?.96:1),t.tint*(layer?.93:1)*(1.02-((t.x*5)%1)*.08));
     mesh.setColorAt(idx,col);idx++;
    });
   });
@@ -13829,7 +14070,7 @@ function buildScene(){
  (function(){
   var geo=new THREE.PlaneGeometry(2,2);
   var mat=new THREE.MeshBasicMaterial({map:contactShadowTexture(),
-   transparent:true,opacity:.5,depthWrite:false});
+   transparent:true,opacity:.4,depthWrite:false});
   var mesh=new THREE.InstancedMesh(geo,mat,treePositions.length);
   var m=new THREE.Matrix4(),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,.5)),
    pos=new THREE.Vector3(),sc=new THREE.Vector3();
@@ -13848,13 +14089,13 @@ function buildScene(){
   for(var i=0;i<count;i++){
    var side=i%2?1:-1;
    list.push({x:side*(30+rand(i*3)*38),z:-14-rand(i*5)*285,
-    h:.8+rand(i*7)*1.35,rot:(rand(i*11)-.5)*.9,tint:.62+rand(i*13)*.26,pine:false});
+    h:.8+rand(i*7)*1.5,rot:(rand(i*11)-.5)*.9,tint:.55+rand(i*13)*.34,pine:false});
   }
   instancedBillboards(list,tex,1.5,true);
  })();
  /* near-field grass blades around tee and fairway edges */
  (function(){
-  var count=S.quality==="high"?5200:(S.quality==="medium"?2800:900);
+  var count=S.quality==="high"?11000:(S.quality==="medium"?6000:1400);
   var geo=new THREE.BufferGeometry();
   geo.setAttribute("position",new THREE.BufferAttribute(new Float32Array([
    -.022,0,0,.022,0,0,0,.26,0]),3));
@@ -13879,9 +14120,9 @@ function buildScene(){
    if(Math.abs(x)<4.1&&z>-1&&z<5)x+=x<0?-4.4:4.4;
    p.set(x,0,z);
    q.setFromEuler(new THREE.Euler((rand(i*7)-.5)*.28,rand(i*11)*Math.PI,(rand(i*13)-.5)*.28));
-   var s=.45+rand(i*17)*.65;sc.set(s,s,s);
+   var s=.5+rand(i*17)*.95;sc.set(s,s*(0.8+rand(i*29)*.7),s);
    m.compose(p,q,sc);mesh.setMatrixAt(i,m);
-   col.setHSL(.27+rand(i*19)*.04,.36,.16+rand(i*23)*.12);
+   col.setHSL(.26+rand(i*19)*.045,.34,.13+rand(i*23)*.13);
    mesh.setColorAt(i,col);
   }
   mesh.instanceMatrix.needsUpdate=true;
@@ -13955,7 +14196,7 @@ function buildScene(){
  var cloudTex=cloudTexture();
  for(var ci=0;ci<7;ci++){
   var cloud=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,
-   opacity:.05+rand(ci)*.05,depthWrite:false,fog:false}));
+   opacity:.34+rand(ci)*.26,depthWrite:false,fog:false}));
   cloud.position.set(-260+rand(ci*3)*520,92+rand(ci*5)*58,-390-rand(ci*7)*90);
   cloud.scale.set(150+rand(ci*11)*150,42+rand(ci*13)*34,1);
   scene.add(cloud);S.clouds.push(cloud);
@@ -13998,6 +14239,238 @@ function buildScene(){
    S.floods.push({spot:spot,headMat:headMat,coneMat:cone.material,group:group});
   });
  });
+
+
+ /* ===== putting green: its own scene, shared by range practice and
+    the course green. Contour rings + downhill arrows make the slope
+    readable, mowing stripes show the grain, the orange line is the
+    predicted roll for the current aim/pace and the green line is the
+    suggested line. Ball sits at the origin, hole down -Z. ===== */
+ (function buildPuttGroup(){
+  var group=new THREE.Group();group.visible=false;scene.add(group);
+  S.puttGroup=group;
+  var roughTex2=roughTexture();
+  roughTex2.wrapS=roughTex2.wrapT=THREE.RepeatWrapping;roughTex2.repeat.set(26,26);
+  var surround=new THREE.Mesh(new THREE.CircleGeometry(110,56),
+   addGrassDetail(new THREE.MeshStandardMaterial({map:roughTex2,roughness:1}),22,.5));
+  surround.rotation.x=-Math.PI/2;surround.position.y=-.03;
+  surround.receiveShadow=true;group.add(surround);
+  [-1,1].forEach(function(side){
+   var hill=new THREE.Mesh(new THREE.SphereGeometry(150,28,16),
+    new THREE.MeshStandardMaterial({color:0x445c42,roughness:1}));
+   hill.scale.set(1.4,.20,.8);hill.position.set(side*300,-16,-330);
+   group.add(hill);
+  });
+  var fringe=new THREE.Mesh(new THREE.CircleGeometry(16.6,64),
+   addGrassDetail(new THREE.MeshStandardMaterial({color:0x46683e,roughness:.98}),6,.5));
+  fringe.rotation.x=-Math.PI/2;fringe.position.set(0,.02,-6.5);
+  fringe.scale.set(1.18,1.30,1);fringe.receiveShadow=true;group.add(fringe);
+  var puttTex=canvasTexture(1024,1024,function(ctx,w,h){
+   var g=ctx.createRadialGradient(w*.38,h*.34,30,w/2,h/2,w*.62);
+   g.addColorStop(0,"#6f9d59");g.addColorStop(.6,"#57824a");
+   g.addColorStop(1,"#40663a");
+   ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+   /* mowing stripes = grain direction, crisp at close range */
+   for(var i=0;i<12;i++){
+    ctx.fillStyle=i%2?"rgba(255,255,235,.055)":"rgba(0,45,12,.05)";
+    ctx.fillRect(i*w/12,0,w/12,h);
+    ctx.fillStyle="rgba(255,255,240,.05)";
+    ctx.fillRect(i*w/12,0,2,h);
+   }
+   for(var j=0;j<12;j++){
+    ctx.fillStyle=j%2?"rgba(255,255,235,.018)":"rgba(0,45,12,.016)";
+    ctx.fillRect(0,j*h/12,w,h/12);
+   }
+   speckle(ctx,w,h,26000,["#86b06c","#3d7038","#a9c184","#2f5c30"],1.6,.06);
+   speckle(ctx,w,h,9000,["#c4d69a","#4a7a3e"],1.1,.05);
+  });
+  puttTex.wrapS=puttTex.wrapT=THREE.RepeatWrapping;puttTex.repeat.set(3.2,3.2);
+  puttTex.center.set(.5,.5);
+  S.puttGreenTex=puttTex;
+  var green=new THREE.Mesh(new THREE.CircleGeometry(15.5,72),
+   addGrassDetail(new THREE.MeshStandardMaterial({map:puttTex,roughness:.78,
+    envMapIntensity:.55}),5.2,.46));
+  green.rotation.x=-Math.PI/2;green.position.set(0,.045,-6.5);
+  green.scale.set(1.15,1.28,1);green.receiveShadow=true;group.add(green);
+  /* greenside bunker + shrubs + tree ring for depth */
+  var sandShape=new THREE.Shape();
+  for(var bi=0;bi<=22;bi++){
+   var ba=bi/22*Math.PI*2,bn=1+(rand(bi*7+3)-.5)*.26;
+   var bx2=Math.cos(ba)*4.6*bn,by2=Math.sin(ba)*2.9*bn;
+   if(bi===0)sandShape.moveTo(bx2,by2);else sandShape.lineTo(bx2,by2);
+  }
+  var bunker=new THREE.Mesh(new THREE.ShapeGeometry(sandShape,20),
+   new THREE.MeshStandardMaterial({map:sandTexture(),roughness:.94}));
+  bunker.rotation.x=-Math.PI/2;bunker.rotation.z=.5;
+  bunker.position.set(-15.5,.05,-15);bunker.receiveShadow=true;group.add(bunker);
+  var treeList=[],shrubList=[];
+  for(var ti=0;ti<64;ti++){
+   var ang2=-Math.PI*.92+ (ti/63)*Math.PI*1.84;
+   var rad=50+rand(ti*3+1)*36;
+   var tx=Math.sin(ang2)*rad,tz=-8-Math.cos(ang2)*rad*.82;
+   if(tz>16)continue;
+   treeList.push({x:tx,z:tz,h:6.5+rand(ti*7)*4.5,rot:(rand(ti*11)-.5)*.8,
+    tint:.68+rand(ti*13)*.32,pine:rand(ti*17)>.55});
+  }
+  instancedBillboards(treeList.filter(function(t){return !t.pine;}),
+   S.textures.tree,.80,true,group);
+  instancedBillboards(treeList.filter(function(t){return t.pine;}),
+   S.textures.pine,.67,true,group);
+  for(var si2=0;si2<46;si2++){
+   var sang=-Math.PI*.95+(si2/45)*Math.PI*1.9,srad=24+rand(si2*5)*16;
+   var sx2=Math.sin(sang)*srad,sz2=-7-Math.cos(sang)*srad*.8;
+   if(sz2>13)continue;
+   shrubList.push({x:sx2,z:sz2,h:.9+rand(si2*7)*1.3,rot:(rand(si2*11)-.5)*.9,
+    tint:.6+rand(si2*13)*.28,pine:false});
+  }
+  instancedBillboards(shrubList,shrubTexture(),1.5,true,group);
+  /* contour lines (rebuilt per read) */
+  S.puttContours=new THREE.LineSegments(new THREE.BufferGeometry(),
+   new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.30,
+    depthWrite:false}));
+  S.puttContours.renderOrder=3;S.puttContours.frustumCulled=false;
+  group.add(S.puttContours);
+  /* downhill arrows: chevrons flowing toward the low side */
+  function chevronTexture(color){
+   return canvasTexture(96,96,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle=color;ctx.lineWidth=13;ctx.lineCap="round";
+    ctx.lineJoin="round";
+    ctx.beginPath();ctx.moveTo(16,66);ctx.lineTo(48,30);ctx.lineTo(80,66);
+    ctx.stroke();
+    ctx.globalAlpha=.55;ctx.lineWidth=10;
+    ctx.beginPath();ctx.moveTo(16,88);ctx.lineTo(48,54);ctx.lineTo(80,88);
+    ctx.stroke();
+   });
+  }
+  var arrowGeo=new THREE.PlaneGeometry(1.0,1.0);arrowGeo.rotateX(-Math.PI/2);
+  var arrowMat=new THREE.MeshBasicMaterial({map:chevronTexture("#ffb37a"),
+   transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide});
+  var arrowPos=[];
+  for(var gx=-14;gx<=14.01;gx+=3.4)for(var gz=-23;gz<=8.01;gz+=3.4){
+   var ex=gx/17.6,ez=(gz+6.5)/19.6;
+   if(ex*ex+ez*ez<.92)arrowPos.push([gx,gz]);
+  }
+  S.puttArrows=new THREE.InstancedMesh(arrowGeo,arrowMat,arrowPos.length);
+  S.puttArrows.renderOrder=3;S.puttArrows.frustumCulled=false;
+  S.puttArrowBase=arrowPos;S.puttArrowDir={x:0,z:1};S.puttArrowAngle=0;
+  group.add(S.puttArrows);
+  /* grain indicator beside the ball */
+  var grainGeo=new THREE.PlaneGeometry(1.15,1.15);grainGeo.rotateX(-Math.PI/2);
+  S.puttGrain=new THREE.Mesh(grainGeo,new THREE.MeshBasicMaterial({
+   map:chevronTexture("#7dd3fc"),transparent:true,opacity:.75,
+   depthWrite:false,side:THREE.DoubleSide}));
+  S.puttGrain.position.set(1.25,.085,.75);S.puttGrain.renderOrder=3;
+  group.add(S.puttGrain);
+  /* ball start marker */
+  var startMark=new THREE.Mesh(new THREE.RingGeometry(.20,.26,32),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,
+    side:THREE.DoubleSide,depthWrite:false}));
+  startMark.rotation.x=-Math.PI/2;startMark.position.y=.07;
+  startMark.renderOrder=3;group.add(startMark);
+  /* hole: cup, white rim, pace rings, flag */
+  var holeGroup=new THREE.Group();group.add(holeGroup);S.puttHole=holeGroup;
+  var cup=new THREE.Mesh(new THREE.CylinderGeometry(.092,.092,.07,28),
+   new THREE.MeshBasicMaterial({color:0x050805}));
+  cup.position.y=.045;holeGroup.add(cup);
+  var rim=new THREE.Mesh(new THREE.RingGeometry(.092,.125,32),
+   new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,
+    side:THREE.DoubleSide,depthWrite:false}));
+  rim.rotation.x=-Math.PI/2;rim.position.y=.082;rim.renderOrder=4;
+  holeGroup.add(rim);
+  [1,2].forEach(function(rr,ri){
+   var ring=new THREE.Mesh(new THREE.RingGeometry(rr-.022,rr+.022,64),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,
+     opacity:ri?.10:.16,side:THREE.DoubleSide,depthWrite:false}));
+   ring.rotation.x=-Math.PI/2;ring.position.y=.068;ring.renderOrder=2;
+   holeGroup.add(ring);
+  });
+  var flagG=makeFlag(0xff7a1a);flagG.scale.set(.62,.58,.62);
+  holeGroup.add(flagG);
+  /* suggested aim marker */
+  S.puttAimMark=new THREE.Mesh(new THREE.RingGeometry(.13,.19,32),
+   new THREE.MeshBasicMaterial({color:0x35d07f,transparent:true,opacity:.95,
+    side:THREE.DoubleSide,depthWrite:false}));
+  S.puttAimMark.rotation.x=-Math.PI/2;S.puttAimMark.position.y=.085;
+  S.puttAimMark.renderOrder=4;group.add(S.puttAimMark);
+  /* predicted roll (orange) + suggested line (green) */
+  S.puttLine=makeRibbon(0xff7a1a,.045,.92);group.add(S.puttLine);
+  S.puttSuggestLine=makeRibbon(0x35d07f,.030,.75);group.add(S.puttSuggestLine);
+ })();
+ function rebuildPuttRead(data){
+  var slope=data.slope||0,brk=data.breakSlope||0;
+  var mag=Math.hypot(slope,brk);
+  /* downhill direction in world (x right, z toward the ball) */
+  var dx=mag>.01?brk/mag:0,dz=mag>.01?slope/mag:1;
+  S.puttArrowDir={x:dx,z:dz};
+  S.puttArrowAngle=Math.atan2(-dx,-dz);
+  S.puttArrows.material.opacity=clamp(.16+mag*.17,0,.66);
+  S.puttArrows.visible=mag>.18;
+  S.puttContours.material.opacity=clamp(.14+mag*.12,0,.48);
+  S.puttContours.visible=mag>.18;
+  /* contour rings around the high side, clipped to the green */
+  var cx=-dx*15,cz=-6.5-dz*15;
+  var step=clamp(5.6-mag*1.05,2.1,5.6),segs=[];
+  function inside(x,z){
+   var ex=x/17.6,ez=(z+6.5)/19.6;return ex*ex+ez*ez<.94;
+  }
+  for(var r=5;r<40;r+=step){
+   var prev=null;
+   for(var i=0;i<=72;i++){
+    var a=i/72*Math.PI*2;
+    var px=cx+Math.cos(a)*r,pz=cz+Math.sin(a)*r;
+    var pt=inside(px,pz)?[px,pz]:null;
+    if(pt&&prev)segs.push(prev[0],.072,prev[1],pt[0],.072,pt[1]);
+    prev=pt;
+   }
+  }
+  S.puttContours.geometry.dispose();
+  S.puttContours.geometry=new THREE.BufferGeometry();
+  S.puttContours.geometry.setAttribute("position",
+   new THREE.BufferAttribute(new Float32Array(segs),3));
+  /* grain: stripes + indicator arrow */
+  var gr=(data.grainDir||0)*Math.PI/180;
+  if(S.puttGreenTex)S.puttGreenTex.rotation=-gr;
+  var gdx=Math.sin(gr),gdz=-Math.cos(gr);
+  S.puttGrain.rotation.y=Math.atan2(-gdx,-gdz);
+ }
+ S.setPuttView=function(active,data){
+  if(!S.ready)return false;
+  var changed=S.puttView!==!!active;
+  S.puttView=!!active;
+  if(active&&data){
+   S.puttDist=data.distM||S.puttDist||4.5;
+   S.puttHole.position.set(0,0,-S.puttDist);
+   var key=[data.slope,data.breakSlope,data.grainDir].join("|");
+   if(key!==S.puttKey){S.puttKey=key;rebuildPuttRead(data);}
+   function linePts(pts){
+    return (pts||[]).map(function(p){
+     return new THREE.Vector3(p.z,.095,-p.x);});
+   }
+   updateRibbon(S.puttLine,linePts(data.previewPts));
+   updateRibbon(S.puttSuggestLine,linePts(data.suggestPts));
+   if(data.aimPoint){
+    S.puttAimMark.position.set(data.aimPoint.x,.085,-S.puttDist);
+    S.puttAimMark.visible=Math.abs(data.aimPoint.x)>.04;
+   }else S.puttAimMark.visible=false;
+   S.puttGroup.visible=true;
+   rangeGroup.visible=false;
+   if(S.courseGroup)S.courseGroup.visible=false;
+   if(S.historyGroup)S.historyGroup.visible=false;
+   S.tee.visible=false;S.aimLine.visible=false;S.preview.visible=false;
+   if(changed){
+    S.manual.yaw=0;S.manual.pitch=0;S.manual.zoom=1;
+    resetBall(true);
+   }
+  }else if(changed){
+   S.puttGroup.visible=false;
+   rangeGroup.visible=!S.courseView;
+   if(S.courseGroup)S.courseGroup.visible=!!S.courseView;
+   if(S.historyGroup)S.historyGroup.visible=!S.courseView;
+   resetBall(true);
+  }
+  return true;
+ };
 
  /* ===== course view: a real hole, not the range =====
     Built per hole in hole coordinates (along = yards from tee,
@@ -14312,6 +14785,11 @@ function buildScene(){
    rangeGroup.visible=true;
    if(S.historyGroup)S.historyGroup.visible=true;
   }
+  if(S.puttView){
+   rangeGroup.visible=false;
+   if(S.courseGroup)S.courseGroup.visible=false;
+   if(S.historyGroup)S.historyGroup.visible=false;
+  }
   if(changed){
    if(S.backdropMesh){
     if(active){S.backdropMesh.position.set(0,70,-660);
@@ -14380,6 +14858,15 @@ function bindSceneControls(){
 function baseCamera(){
  var portrait=sceneStage.clientHeight>sceneStage.clientWidth;
  var yaw=S.manual.yaw;
+ if(S.puttView){
+  var pd=S.puttDist||4.5;
+  var pdist=clamp(4.4+pd*.60,5.8,12.5)*(portrait?1.34:1)*S.manual.zoom;
+  var pheight=clamp(2.5+pd*.30,3.0,5.4)*(portrait?1.28:1)+S.manual.pitch*5;
+  return {
+   pos:new THREE.Vector3(Math.sin(yaw)*pdist,pheight,Math.cos(yaw)*pdist),
+   look:new THREE.Vector3(Math.sin(yaw)*pd*.5,.05+S.manual.pitch*4,-pd*.58)
+  };
+ }
  if(S.courseView){
   var cdist=(portrait?19:15)*S.manual.zoom;
   var cheight=(portrait?6.4:5.2)+S.manual.pitch*9;
@@ -14399,7 +14886,7 @@ var MODE_PARAMS={
  day:{sunPos:[88,132,42],sun:0xffeecb,sunI:3.35,hemiSky:0xbdd3e8,hemiGround:0x44583c,hemiI:.58,
   ambient:0xdcecf5,ambientI:.05,fog:0xbfd2cc,fogNear:122,fogFar:445,exposure:1.02,
   backdrop:[.96,.98,.96],skyTop:0x3d6f9e,skyMid:0x84a9bf,skyHorizon:0xdfe3d2,skySun:0xfff0cf,
-  cloud:.20,flood:0},
+  cloud:.34,flood:0},
  dusk:{sunPos:[-105,34,-28],sun:0xff9a4d,sunI:2.75,hemiSky:0x7566a8,hemiGround:0x2d4a2c,hemiI:.92,
   ambient:0xffc39a,ambientI:.16,fog:0xd9a06e,fogNear:76,fogFar:360,exposure:1.04,
   backdrop:[.88,.44,.27],skyTop:0x27345f,skyMid:0x8a5f78,skyHorizon:0xf2a65a,skySun:0xffb36b,
@@ -14511,8 +14998,8 @@ function setBall(pos){
 }
 function resetBall(clearTracer){
  if(!S.ready)return;
- setBall(new THREE.Vector3(0,.34,0));
- S.tee.visible=true;
+ setBall(new THREE.Vector3(0,S.puttView?.15:.34,0));
+ S.tee.visible=!S.puttView;
  if(clearTracer){
   updateRibbon(S.tracerGlow,[]);updateRibbon(S.tracerCore,[]);
   S.landingMarker.visible=false;S.landingLabel.visible=false;
@@ -14522,7 +15009,10 @@ function setLandingLabel(result){
  var targetYd=parseFloat($("simTarget").value)||150;
  var diff=Math.round(Math.abs(result.carry/.9144-targetYd));
  var off=result.offline/.9144;
- var text=S.courseView
+ var text=result.putt
+  ?(result.holed?"進洞！":result.lipOut?"擦洞而過":
+    "距洞口 "+fmt((result.endDistM||0)*3.281,1)+" 呎")
+  :S.courseView
   ?"落點 "+Math.round(result.carry/.9144)+" 碼 · "+(off>=0?"右":"左")+fmt(Math.abs(off),1)
   :"落點距目標 "+diff+" 碼 · "+(off>=0?"右":"左")+fmt(Math.abs(off),1);
  var tex=canvasTexture(1024,256,function(ctx,w,h){
@@ -14536,9 +15026,10 @@ function setLandingLabel(result){
  if(S.landingLabel.material.map)S.landingLabel.material.map.dispose();
  S.landingLabel.material.map=tex;S.landingLabel.material.needsUpdate=true;
  var dist=result.carry;
- var w=clamp(7+dist*.045,9,18);
+ var w=result.putt?clamp(2.6+dist*.22,3.2,5.6):clamp(7+dist*.045,9,18);
  S.landingLabel.scale.set(w,w*.25,1);
- S.landingLabel.position.set(result.offline,2.6+dist*.012,-result.carry);
+ S.landingLabel.position.set(result.offline,
+  result.putt?1.15:2.6+dist*.012,-result.carry);
  S.landingLabel.visible=true;
 }
 function triggerRipples(pos){
@@ -14549,6 +15040,22 @@ function triggerRipples(pos){
 }
 function updateSceneDetails(now,dt){
  var t=now/1000;
+ if(S.puttView&&S.puttArrows&&S.puttArrows.visible){
+  var m4=S._puttM4||(S._puttM4=new THREE.Matrix4());
+  var q4=S._puttQ4||(S._puttQ4=new THREE.Quaternion()
+   .setFromEuler(new THREE.Euler(0,S.puttArrowAngle,0)));
+  q4.setFromEuler(new THREE.Euler(0,S.puttArrowAngle,0));
+  var v4=S._puttV4||(S._puttV4=new THREE.Vector3());
+  var s4=S._puttS4||(S._puttS4=new THREE.Vector3(1,1,1));
+  var flow=reducedMotion?0:((t*.55)%1.7)-.85;
+  S.puttArrowBase.forEach(function(bp,i){
+   v4.set(bp[0]+S.puttArrowDir.x*flow,.078,
+    bp[1]+S.puttArrowDir.z*flow);
+   m4.compose(v4,q4,s4);
+   S.puttArrows.setMatrixAt(i,m4);
+  });
+  S.puttArrows.instanceMatrix.needsUpdate=true;
+ }
  S.skyUniforms.uTime.value=t;
  if(S.grassShader)S.grassShader.uniforms.uTime.value=t;
  S.flags.forEach(function(flag){
@@ -14639,7 +15146,7 @@ function fallbackScene(message){
  if(S.canvas)S.canvas.style.display="none";
  sceneGrade.style.display="none";
  drawSim2D();
- if(message)toast(message,5200);
+ if(message&&document.body.classList.contains("playing"))toast(message,5200);
 }
 function interpolatePoints(points,p){
  if(!points.length)return new THREE.Vector3(0,.34,0);
@@ -14660,16 +15167,20 @@ function startShotAnimation(){
  clearAnimTimers(S.anim);
  SFX.flightStop(true);SFX.rollStop(true);
  var points=result.pts.map(shotPoint);
- var landing=new THREE.Vector3(result.offline,.12,-result.carry);
- var finalPos=new THREE.Vector3(result.offline*1.02,.12,-result.total);
  var putt=!!result.putt||club==="putter";
- var flightDur=putt?1.55:clamp(points.length*.021,1.45,3.25);
+ var landing=new THREE.Vector3(result.offline,putt?.15:.12,-result.carry);
+ var finalPos=new THREE.Vector3(result.offline*(putt?1:1.02),
+  putt?.15:.12,-result.total);
+ var flightDur=putt?clamp((result.rollTime||1.8)/1.35,.75,3.6)
+  :clamp(points.length*.021,1.45,3.25);
+ S.tracerGlow.userData.width=putt?.16:.92;
+ S.tracerCore.userData.width=putt?.045:.30;
  var anim={
   start:performance.now(),swingDur:reducedMotion?.08:.24,flightDur:flightDur,
-  rollDur:putt?.45:.92,holdDur:.72,returnDur:reducedMotion?.45:1.12,
+  rollDur:putt?.30:.92,holdDur:putt?.95:.72,returnDur:reducedMotion?.45:1.12,
   result:result,points:points,landing:landing,finalPos:finalPos,club:club,speed:speed,
   score:score,putt:putt,impacted:false,bounced:false,finished:false,timers:[],
-  landingCam:landing.clone().add(putt?new THREE.Vector3(-7,4.2,10):
+  landingCam:landing.clone().add(putt?new THREE.Vector3(-3.1,1.9,4.4):
    new THREE.Vector3(-17,10.5,25)),
   landingLook:landing.clone().add(new THREE.Vector3(0,.4,-3))
  };
@@ -14680,13 +15191,14 @@ function startShotAnimation(){
  resetBall(true);
  updateHistory(true);
  if(audio.ctx&&!audioPrefs.muted){
-  var power=clamp((speed-55)/115,.12,1);
+  var power=putt?.10:clamp((speed-55)/115,.12,1);
   SFX.swing(power);
   anim.timers.push(setTimeout(function(){
    if(S.anim!==anim)return;
    S.tee.visible=false;
    SFX.impact(club,speed,clamp(result.offline/28,-.7,.7));
-   if(!putt)SFX.flightStart(result.ballSpeed,clamp(result.offline/28,-.7,.7));
+   if(putt)SFX.rollStart(clamp(result.offline/4,-.7,.7));
+   else SFX.flightStart(result.ballSpeed,clamp(result.offline/28,-.7,.7));
   },anim.swingDur*1000));
  }else{
   anim.timers.push(setTimeout(function(){if(S.anim===anim)S.tee.visible=false;},anim.swingDur*1000));
@@ -14699,8 +15211,13 @@ function finishShotAnimation(anim){
  var carryErr=Math.abs(anim.result.carry/.9144-targetYd);
  var offErr=Math.abs(anim.result.offline)/.9144;
  if(audio.ctx&&!audioPrefs.muted){
-  if((carryErr<=10&&offErr<=10)||anim.score>=88)SFX.success();
-  else if(offErr>24||carryErr>42)SFX.miss();
+  if(anim.result.putt&&anim.result.holed){SFX.cup();SFX.success();}
+  else if(anim.result.putt&&anim.result.lipOut)SFX.miss();
+  else if(!anim.result.putt&&((carryErr<=10&&offErr<=10)||anim.score>=88))SFX.success();
+  else if(!anim.result.putt&&(offErr>24||carryErr>42))SFX.miss();
+ }
+ if(anim.result.putt&&anim.result.holed){
+  S.ball.position.y=.035;S.halo.material.opacity=0;
  }
  S.landingMarker.position.copy(anim.landing);S.landingMarker.visible=true;
  setLandingLabel(anim.result);
@@ -14719,7 +15236,7 @@ function updateCamera(now,dt){
    var sp=smooth(0,1,elapsed/swingEnd);
    desiredPos=base.pos.clone();desiredPos.z-=sp*.65;desiredPos.y+=sp*.18;
    desiredLook=new THREE.Vector3(0,.7,-34);
-   setBall(new THREE.Vector3(0,.34,0));
+   setBall(new THREE.Vector3(0,anim.putt?.15:.34,0));
   }else if(elapsed<flightEnd){
    var p=clamp01((elapsed-swingEnd)/anim.flightDur);
    /* slight ease keeps launch readable without slowing the whole flight */
@@ -14733,7 +15250,7 @@ function updateCamera(now,dt){
    if(audio.ctx)SFX.flightUpdate(p,anim.result.ballSpeed,
     clamp(ballPos.x/30,-.75,.75));
    var chase=ballPos.clone().add(anim.putt?
-    new THREE.Vector3(-4.2,2.3,7.5):
+    new THREE.Vector3(-2.5,1.55,4.3):
     new THREE.Vector3(-6.5-4.5*p,3.4+Math.min(4.2,ballPos.y*.10),12.5));
    if(p<.30)desiredPos=base.pos.clone().lerp(chase,smooth(0,.30,p));
    else if(p>.72)desiredPos=chase.lerp(anim.landingCam,smooth(.72,1,p));
@@ -14743,17 +15260,21 @@ function updateCamera(now,dt){
   }else if(elapsed<rollEnd){
    if(!anim.bounced){
     anim.bounced=true;SFX.flightStop();
-    if(audio.ctx&&!audioPrefs.muted){
-     SFX.bounce(clamp(anim.speed/150,.25,1),clamp(anim.result.offline/28,-.7,.7));
-     setTimeout(function(){if(S.anim===anim)SFX.bounce(.42,clamp(anim.result.offline/28,-.7,.7));},210);
-     SFX.rollStart(clamp(anim.result.offline/28,-.7,.7));
+    if(anim.putt){SFX.rollStop();}
+    else{
+     if(audio.ctx&&!audioPrefs.muted){
+      SFX.bounce(clamp(anim.speed/150,.25,1),clamp(anim.result.offline/28,-.7,.7));
+      setTimeout(function(){if(S.anim===anim)SFX.bounce(.42,clamp(anim.result.offline/28,-.7,.7));},210);
+      SFX.rollStart(clamp(anim.result.offline/28,-.7,.7));
+     }
+     triggerRipples(anim.landing);
     }
-    triggerRipples(anim.landing);
    }
    var q=clamp01((elapsed-flightEnd)/anim.rollDur);
    var dist=lerp(anim.result.carry,anim.result.total,1-Math.pow(1-q,2.2));
-   var bounceY=q<.62?Math.abs(Math.sin(q/.62*Math.PI*2))*.58*(1-q):0;
-   var rollPos=new THREE.Vector3(anim.result.offline*(1+q*.02),.12+bounceY,-dist);
+   var bounceY=anim.putt?0:(q<.62?Math.abs(Math.sin(q/.62*Math.PI*2))*.58*(1-q):0);
+   var rollPos=new THREE.Vector3(anim.result.offline*(anim.putt?1:(1+q*.02)),
+    (anim.putt?.15:.12)+bounceY,-dist);
    setBall(rollPos);
    updateRibbon(S.tracerGlow,anim.points);updateRibbon(S.tracerCore,anim.points);
    desiredPos=anim.landingCam.clone();
@@ -14835,6 +15356,10 @@ drawSim=function(progress){
   resizeScene();
  }else S.lite=lite;
  updateTarget(false);updateHistory(false);
+ if(S.puttView){
+  S.preview.visible=false;S.aimLine.visible=false;
+  S.lastParams=paramsKey();return;
+ }
  if(progress!=null&&!S.anim){
   var pts=result.pts.map(shotPoint);
   var n=Math.max(2,Math.floor(pts.length*clamp01(progress)));
@@ -15490,6 +16015,12 @@ function showSummary(shot){
  var idx=shots.indexOf(shot);
  var target=shot.targetYd||parseFloat($("simTarget").value)||150;
  $("sumTitle").textContent="第 "+(idx+1)+" 球";
+ if(shot.club==="putter"&&shot.puttResult){
+  var pr3=shot.puttResult;
+  $("sumNums").textContent="推桿 "+fmt(pr3.holeDistM*3.281,1)+" 呎 · "+
+   (pr3.holed?"進洞！":"距洞口 "+fmt(pr3.endDistM*3.281,1)+" 呎")+
+   " · 力道 "+pr3.pacePct+"% · 評分 "+shot.score;
+ }else
  $( "sumNums").textContent="落點距離 "+Math.round(yd(shot.carry))+" 碼 · 總距離 "+
   Math.round(yd(shot.total))+" · 偏離 "+(shot.offline>=0?"右 ":"左 ")+
   fmt(Math.abs(yd(shot.offline)),1)+" · 評分 "+shot.score;
@@ -16068,7 +16599,9 @@ function syncDock(){
  if(dial)dial.setAttribute("aria-label","風向 "+windLabel()+"，風速 "+w+" 公里/小時，點我換方向");
  var sc=$("dockSummaryClub"),sm=$("dockSummaryMeta");
  if(sc&&meta)sc.innerHTML=headSvg(meta)+"<b>"+meta.name+" "+meta.zh+"</b>";
- if(sm)sm.textContent="目標 "+Math.round(t)+" 碼 · "+(w?w+" 公里/小時 "+windLabel():"無風");
+ if(sm)sm.textContent=cur==="putter"
+  ?"果嶺推桿 · "+Math.round(t*3)+" 呎"
+  :"目標 "+Math.round(t)+" 碼 · "+(w?w+" 公里/小時 "+windLabel():"無風");
 }
 
 function windDialSvg(){
@@ -17642,7 +18175,7 @@ function renderLobby(){
    (C.active&&!C.finished?'<button type="button" class="cl-btn" id="clResume">回到第 '+C.hole+" 洞</button>":"")+
    '<button type="button" class="cl-btn" id="clBack">回選擇活動</button></div></div>'+
   '<div class="cl-grid"><div class="cl-panel">'+
-   "<h3>逐洞模式</h3><p class=\"sub\">依序打完 18 洞，記分卡累計成績。</p>"+
+   "<h3>逐洞模式</h3><p class=\"sub\">依序打完 18 洞，記分卡累計成績。攻上果嶺後手動推桿（也可自動推桿）；每洞上限雙標準桿，達上限自動收洞記分。</p>"+
    '<button type="button" class="cl-mode" id="clRound">'+
    holeThumb(HOLES[Math.min(17,cont&&rs?rs.hole-1:0)],
     Math.min(18,cont&&rs?rs.hole:1),"cl-thumb cl-thumb-mode")+
@@ -17666,7 +18199,7 @@ function renderLobby(){
    '<span><i style="background:#e6d5a4"></i>沙坑</span>'+
    '<span><i style="background:#2e7fb8"></i>水池</span>'+
    '<span><i style="background:#57c46a"></i>果嶺</span>'+
-   "<span>前九洞白天、後九洞黃昏</span></div>"+
+   "<span>前九洞白天、後九洞黃昏</span><span>每洞上限雙標準桿</span></div>"+
   "</div></div></div>";
  $("clBack").addEventListener("click",function(){
   lobby.hidden=true;
@@ -17801,10 +18334,11 @@ function renderHud(){
   ?"逐洞記分 · 已完成 "+t.done+" 洞"+(t.done?" · 總桿 "+t.strokes+"（"+relLabel(t.diff)+"）":"")
   :"選洞練習"+(C.best[C.hole]?" · 本洞最佳 "+C.best[C.hole]+" 桿":"");
  var puttBtn=rem<=14&&!C.finished
-  ?'<button type="button" class="primary" id="chPutt">自動推桿完成</button>':"";
+  ?'<button type="button" id="chPutt">自動推桿</button>':"";
  hud.innerHTML='<div class="ch-top"><div class="ch-main">'+
   '<div class="ch-hole">第 '+C.hole+" 洞 · "+h[2]+' <small>Par '+h[0]+" · "+h[1]+" 碼</small></div>"+
-  '<div class="ch-line">第 '+(C.strokes+1)+" 桿 · "+C.lie+" · "+windLabel(h[5],h[6])+"</div>"+
+  '<div class="ch-line">第 '+(C.strokes+1)+" 桿 · "+C.lie+" · "+windLabel(h[5],h[6])+
+  " · 上限 "+(h[0]*2)+" 桿（雙標準桿）</div>"+
   '<div class="ch-rem">'+rem+' <small>碼到果嶺</small></div>'+
   '<div class="ch-line">'+totalLine+"</div></div>"+
   '<div class="ch-map">'+minimap()+"</div></div>"+
@@ -17821,7 +18355,7 @@ function renderHud(){
 }
 function updateNextLabel(rem){
  var b=$("rangeNext");if(!b)return;
- b.textContent=(C.active&&rem<=14)?"自動推桿":"打這一桿";
+ b.textContent=(C.active&&rem<=14)?"推桿":"打這一桿";
 }
 function restoreNextLabel(){var b=$("rangeNext");if(b)b.textContent="下一球";}
 function syncHud(){
@@ -17924,11 +18458,16 @@ function autoPutt(){
  if(!C.active||C.finished||C.busy)return;
  var rem=remaining();
  if(rem>14)return;
+ var cap=hole()[0]*2;
  var putts=rem<=2.5?1:rem<=6.5?2:3;
  if(rem>2.5&&Math.random()<0.18)putts=Math.max(1,putts-1);
+ var capped=C.strokes+putts>cap;
+ if(capped)putts=Math.max(1,cap-C.strokes);
  C.strokes+=putts;C.ball=greenPos(hole());C.lie="果嶺";
  C.msg="自動推桿 "+putts+" 桿進洞（模擬推桿）。";
- finishHole("果嶺上自動推桿 "+putts+" 桿完成。");
+ finishHole(capped
+  ?"自動推桿 "+putts+" 桿，達雙標準桿上限（"+cap+" 桿）收洞。"
+  :"果嶺上自動推桿 "+putts+" 桿完成。");
 }
 
 /* ---------- shot progression ---------- */
@@ -17973,20 +18512,27 @@ function onCourseShot(shot){
  var carryYd=Math.round((shot.carry||0)/0.9144);
  if(rem<=1.3){
   C.ball=g;C.lie="果嶺";
-  C.msg="進洞！這一球落點 "+carryYd+" 碼。";
-  setTimeout(function(){finishHole("直接打進洞口附近，完成本洞。");},2100);
+  C.msg="進洞！";
+  setTimeout(function(){finishHole(shot.club==="putter"
+   ?"推桿進洞，完成本洞。":"直接打進洞口附近，完成本洞。");},2100);
   renderHud();return;
  }
- if(C.strokes>=h[0]+6){
-  C.msg="已達本洞桿數上限，先完成本洞。";
-  setTimeout(function(){finishHole("達桿數上限（Par+"+6+"）收洞，避免卡在同一洞。");},2100);
+ if(C.strokes>=h[0]*2){
+  C.strokes=h[0]*2;
+  C.msg="已達雙標準桿上限（"+(h[0]*2)+" 桿），本洞結束。";
+  setTimeout(function(){finishHole("達雙標準桿上限（"+(h[0]*2)+
+   " 桿）自動收洞記分，避免卡在同一洞。");},2100);
   renderHud();return;
  }
  var lieNote=landed.lie==="沙坑"?"沙坑球，建議挖起桿先救出。":
   landed.lie==="樹林邊"||landed.lie==="長草"?"位置不理想，先穩穩打回球道。":
-  rem<=14?"已攻上果嶺附近，可以自動推桿完成。":"";
- C.msg=(note||("落點 "+carryYd+" 碼，停在"+landed.lie+"。"))+
-  "剩餘 "+Math.round(rem)+" 碼。"+lieNote;
+  rem<=14?"已攻上果嶺，換推桿手動推（也可自動推桿）。":"";
+ var puttNote=shot.club==="putter"&&shot.puttResult
+  ?(shot.puttResult.holed?"推桿進洞！"
+    :"推桿停在距洞口 "+fmt(shot.puttResult.endDistM*3.281,1)+" 呎。")
+  :null;
+ C.msg=(note||puttNote||("落點 "+carryYd+" 碼，停在"+landed.lie+"。"))+
+  (rem<=14?"":"剩餘 "+Math.round(rem)+" 碼。")+lieNote;
  /* wait for the flight to finish before re-centring the hole on the
     new ball position: the viewpoint then sits behind the ball,
     looking at the green with the remaining distance in the HUD */
@@ -18031,11 +18577,13 @@ if(typeof recordShot==="function"){
   return s2;
  };
 }
-/* range button becomes auto-putt on the green */
+/* range button on the green = manual putt through the putting module */
 document.addEventListener("click",function(e){
  var b=e.target&&e.target.closest?e.target.closest("#rangeNext"):null;
  if(b&&C.active&&!C.finished&&remaining()<=14){
-  e.preventDefault();e.stopPropagation();autoPutt();
+  e.preventDefault();e.stopPropagation();
+  if(window.PuttStudio&&PuttStudio.isActive())PuttStudio.putt();
+  else autoPutt();
  }
 },true);
 /* activity card routing */
@@ -18078,7 +18626,8 @@ setInterval(function(){
  syncHud();
  syncCourseScene();
 },600);
-window.Course18={open:openLobby,start:startHole,state:C,holes:HOLES};
+window.Course18={open:openLobby,start:startHole,state:C,holes:HOLES,
+ remaining:remaining,autoPutt:autoPutt,greenPos:greenPos};
 })();
 </script>
 <script>
@@ -22631,5 +23180,998 @@ if(menuSim)menuSim.innerHTML="<span>練習場<small>選桿打靶、球路與擊�
 });
 })();
 </script>
+<style>
+/* ===== putting green panel: icon chips + short labels, one screen ===== */
+#puttPanel{position:fixed;left:50%;transform:translateX(-50%);z-index:57;
+ bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+ width:min(940px,calc(100vw - 20px));max-height:52dvh;overflow-y:auto;
+ overscroll-behavior:contain;color:#f5e9d6;border-radius:20px;
+ background:linear-gradient(165deg,rgba(38,30,16,.92),rgba(13,18,12,.94));
+ border:1px solid rgba(255,205,140,.42);backdrop-filter:blur(14px);
+ -webkit-backdrop-filter:blur(14px);box-shadow:0 20px 54px rgba(0,0,0,.55);
+ padding:12px 16px 11px;transition:opacity .4s ease}
+#puttPanel[hidden]{display:none}
+body:not(.playing) #puttPanel{display:none}
+body.flying #puttPanel{opacity:.07;pointer-events:none}
+body.putting #uxHud,body.putting #rangeBR,body.putting #rangeTR,
+body.putting #shotSummary{display:none!important}
+body.putting #rangeTL .dock-row{display:none}
+body.putting[data-ux="sim"] #rangeTL{top:calc(62px + var(--safe-t,0px))!important;
+ bottom:auto!important;width:min(540px,calc(100vw - 20px));z-index:58}
+body.putting.course-mode[data-ux="sim"] #rangeTL{top:calc(158px + var(--safe-t,0px))!important}
+@media(max-width:760px){body.putting.course-mode[data-ux="sim"] #rangeTL{display:none!important}}
+body.putting #uxSimBar{display:none!important}
+.pp-btns button{white-space:nowrap}
+@media(max-width:760px){
+ #puttPanel{padding:10px 13px 9px}
+ .pp-dist b{font-size:31px}
+ .pp-strategy{font-size:13.5px;margin-top:6px}
+ .pp-controls{margin-top:7px;gap:10px}
+ .pp-btns button{min-height:46px;padding:9px 13px;font-size:14px}
+ .pp-btns button.primary{padding:9px 20px;font-size:16px}
+ .pp-foot{margin-top:7px;font-size:12.5px}
+}
+.pp-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pp-title{display:flex;align-items:center;gap:9px;color:#ffd9a0}
+.pp-title svg{width:26px;height:26px;flex:none}
+.pp-title b{display:block;font-family:"Barlow","Noto Sans TC",sans-serif;
+ font-size:17px;letter-spacing:.14em;color:#fff;line-height:1.1}
+.pp-title span{font-size:12.5px;font-weight:800;color:#d8c49c}
+.pp-dist{display:flex;align-items:baseline;gap:6px}
+.pp-dist b{font-family:"Barlow","Noto Sans TC",sans-serif;font-size:38px;
+ font-weight:700;color:#fff;line-height:1}
+.pp-dist small{font-size:13px;font-weight:900;color:#ffd9a0}
+.pp-chips{display:flex;gap:7px;flex-wrap:wrap;margin-left:auto}
+.pp-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;
+ border-radius:999px;background:rgba(255,255,255,.06);
+ border:1px solid rgba(255,233,201,.20);font-size:13px;font-weight:900;
+ color:#ffe9c9;white-space:nowrap}
+.pp-chip svg{width:16px;height:16px;color:#ffb37a;flex:none}
+.pp-chip.blue svg{color:#7dd3fc}
+.pp-chip.green svg{color:#7ee2a0}
+.pp-strategy{margin-top:8px;font-size:14.5px;font-weight:800;color:#cfe6d2;
+ line-height:1.5}
+.pp-strategy b{color:#ffd9a0}
+.pp-controls{display:grid;grid-template-columns:1fr 1fr auto;gap:16px;
+ align-items:end;margin-top:10px}
+.pp-ctl{display:block;font-size:13px;font-weight:900;color:#d8c49c}
+.pp-ctl .pp-ctl-head{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.pp-ctl .pp-ctl-head svg{width:16px;height:16px;color:#ffb37a}
+.pp-ctl output{margin-left:auto;font-family:"Barlow","Noto Sans TC",sans-serif;
+ font-size:17px;font-weight:700;color:#fff}
+.pp-ctl input[type=range]{width:100%;height:34px;accent-color:#ff7a1a;
+ cursor:pointer;margin:0}
+.pp-scale{display:flex;justify-content:space-between;font-size:11.5px;
+ font-weight:800;color:#a98f66;margin-top:-4px}
+.pp-scale i{font-style:normal}
+.pp-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pp-btns button{display:inline-flex;align-items:center;gap:7px;min-height:50px;
+ padding:11px 16px;border-radius:999px;cursor:pointer;font-size:15px;
+ font-weight:900;color:#ffd9a0;background:rgba(255,154,61,.14);
+ border:1px solid rgba(255,205,140,.45)}
+.pp-btns button svg{width:18px;height:18px;flex:none}
+.pp-btns button:hover{background:rgba(255,154,61,.28)}
+.pp-btns button.primary{background:#ff7a1a;color:#1c1206;border-color:#ff7a1a;
+ padding:11px 26px;font-size:17px}
+.pp-btns button.primary:hover{background:#ff8a3d}
+.pp-foot{display:flex;align-items:center;gap:12px;margin-top:9px;
+ font-size:13.5px;font-weight:800;color:#b7d3c2;line-height:1.5}
+.pp-foot #ppMsg{flex:1;min-width:0}
+.pp-foot #ppMsg b{color:#7ee2a0}
+#ppSetToggle{display:inline-flex;align-items:center;gap:6px;flex:none;
+ min-height:40px;padding:8px 14px;border-radius:999px;cursor:pointer;
+ font-size:13.5px;font-weight:900;color:#ffd9a0;
+ background:rgba(255,255,255,.05);border:1px solid rgba(255,233,201,.28)}
+#ppSetToggle svg{width:16px;height:16px}
+.pp-settings{margin-top:10px;padding-top:11px;
+ border-top:1px solid rgba(255,233,201,.16);
+ display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.pp-settings[hidden]{display:none}
+.pp-set{font-size:12.5px;font-weight:900;color:#d8c49c}
+.pp-set output{float:right;color:#fff;font-family:"Barlow",sans-serif;
+ font-size:15px}
+.pp-set input[type=range]{width:100%;height:30px;accent-color:#ffb37a;margin:0}
+.pp-grain{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.pp-grain button{flex:1;min-height:38px;padding:6px 4px;border-radius:10px;
+ cursor:pointer;font-size:13px;font-weight:900;color:#cfe6d2;
+ background:rgba(255,255,255,.05);border:1px solid rgba(255,233,201,.22)}
+.pp-grain button[aria-pressed="true"]{background:rgba(125,211,252,.22);
+ border-color:#7dd3fc;color:#fff}
+.pp-set-note{grid-column:1/-1;font-size:12.5px;font-weight:700;color:#a98f66}
+@media(max-width:760px){
+ #puttPanel{bottom:calc(76px + max(env(safe-area-inset-bottom,0px),
+  var(--bottom-padding,0px)));padding:10px 13px 9px;max-height:56dvh}
+ .pp-dist b{font-size:30px}
+ .pp-chips{margin-left:0}
+ .pp-controls{grid-template-columns:1fr 1fr;gap:10px}
+ .pp-btns{grid-column:1/-1;justify-content:stretch}
+ .pp-btns button{flex:1;justify-content:center;padding:11px 8px}
+ .pp-btns button.primary{flex:1.4}
+ .pp-settings{grid-template-columns:1fr 1fr}
+ .pp-strategy{font-size:13.5px}
+}
+@media(prefers-reduced-motion:reduce){#puttPanel{transition:none}}
+</style>
+<script>
+/* ===== Putting studio: one green read for range practice + course =====
+   Range: select PT and the scene becomes a putting green (distance /
+   slope / break / grain / green speed adjustable, or 換一球 random).
+   Course: on the green the same panel takes over with a read derived
+   from the ball position; manual putting is the default, auto-putt
+   stays one tap away. Aim + pace drive the shared shot chain, so the
+   camera swing detection, ball roll, sound and score all line up. */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function fmt(v,d){return Number(v).toFixed(d==null?1:d);}
+var IC={
+ flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4.5c3.2-1.7 6.3 1.6 10 0v6.4c-3.7 1.6-6.8-1.7-10 0" fill="currentColor" fill-opacity=".28"/><ellipse cx="5" cy="21" rx="3.4" ry="1.1"/></svg>',
+ slope:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M3 19L19 7"/><path d="M14.5 5.2L19 7l-1.8 4.4"/></svg>',
+ slopeDown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h18"/><path d="M5 7l14 12"/><path d="M14.6 19.6L19 19l-.6-4.4"/></svg>',
+ flat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M3 12h18"/><path d="M3 18h18" opacity=".45"/></svg>',
+ breakR:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20C5 11 9 6 17 5"/><path d="M12.6 3.4L17.4 4.8l-2.2 4.2"/></svg>',
+ breakL:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 20c0-9-4-14-12-15"/><path d="M11.4 3.4L6.6 4.8l2.2 4.2"/></svg>',
+ grain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V7"/><path d="M12 20V4"/><path d="M19 20V7"/><path d="M9.4 6.4L12 3.8l2.6 2.6"/></svg>',
+ gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4.2-5"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/></svg>',
+ aim:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg>',
+ power:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 19v-4"/><path d="M10 19V9"/><path d="M15 19V6"/><path d="M20 19V3.5"/></svg>',
+ refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20.4 3.6v4h-4"/></svg>',
+ auto:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.6-5.4"/><path d="M20 12a8 8 0 0 1-13.6 5.4"/><path d="M18 3v4h-4"/><path d="M6 21v-4h4"/></svg>',
+ sliders:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="12" r="2.1"/><circle cx="17" cy="17" r="2.1"/></svg>'
+};
+var panel=document.createElement("section");
+panel.id="puttPanel";panel.hidden=true;
+panel.setAttribute("aria-label","果嶺推桿");
+panel.innerHTML=
+ '<div class="pp-head">'+
+  '<div class="pp-title">'+IC.flag+'<div><b>PUTTING</b>'+
+  '<span id="ppMode">果嶺推桿</span></div></div>'+
+  '<div class="pp-dist"><b id="ppDist">15.0</b><small>呎到洞口</small></div>'+
+  '<div class="pp-chips" id="ppChips"></div></div>'+
+ '<div class="pp-strategy" id="ppStrategy"></div>'+
+ '<div class="pp-controls">'+
+  '<label class="pp-ctl"><span class="pp-ctl-head">'+IC.aim+'瞄準'+
+   '<output id="ppAimOut">洞口</output></span>'+
+   '<input id="ppAim" type="range" min="-60" max="60" step="2" value="0" '+
+   'aria-label="瞄準偏移（公分，左負右正）">'+
+   '<span class="pp-scale"><i>洞口左</i><i>洞口</i><i>洞口右</i></span></label>'+
+  '<label class="pp-ctl"><span class="pp-ctl-head">'+IC.power+'力道'+
+   '<output id="ppPowOut">100%</output></span>'+
+   '<input id="ppPower" type="range" min="40" max="165" step="1" value="100" '+
+   'aria-label="推桿力道（相對建議力道百分比）">'+
+   '<span class="pp-scale"><i>短</i><i>建議</i><i>過洞</i></span></label>'+
+  '<div class="pp-btns">'+
+   '<button type="button" id="ppSuggest">'+IC.aim+'建議瞄準</button>'+
+   '<button type="button" id="ppNew">'+IC.refresh+'換一球</button>'+
+   '<button type="button" id="ppAuto" hidden>'+IC.auto+'自動推桿</button>'+
+   '<button type="button" id="ppPutt" class="primary">'+IC.flag+'推桿</button>'+
+  '</div></div>'+
+ '<div class="pp-foot"><span id="ppMsg" aria-live="polite"></span>'+
+  '<button type="button" id="ppSetToggle" aria-expanded="false">'+
+  IC.sliders+'果嶺設定</button></div>'+
+ '<div class="pp-settings" id="ppSettings" hidden>'+
+  '<label class="pp-set">距離<output id="ppSetDistOut">15.0 呎</output>'+
+   '<input id="ppSetDist" type="range" min="3" max="40" step="0.5" value="15" '+
+   'aria-label="推桿距離（呎）"></label>'+
+  '<label class="pp-set">坡度（+上坡）<output id="ppSetSlopeOut">1.2%</output>'+
+   '<input id="ppSetSlope" type="range" min="-3" max="3" step="0.2" value="1.2" '+
+   'aria-label="坡度百分比，正值上坡"></label>'+
+  '<label class="pp-set">傾斜（+向右傾）<output id="ppSetBreakOut">-1.0%</output>'+
+   '<input id="ppSetBreak" type="range" min="-3" max="3" step="0.2" value="-1" '+
+   'aria-label="左右傾斜百分比，正值向右傾"></label>'+
+  '<div class="pp-set">草紋<div class="pp-grain" id="ppGrain">'+
+   '<button type="button" data-grain="0">順紋</button>'+
+   '<button type="button" data-grain="180">逆紋</button>'+
+   '<button type="button" data-grain="-90">左橫</button>'+
+   '<button type="button" data-grain="90">右橫</button></div></div>'+
+  '<label class="pp-set">果嶺速度<output id="ppSetStimpOut">10.5</output>'+
+   '<input id="ppSetStimp" type="range" min="8" max="13" step="0.5" value="10.5" '+
+   'aria-label="果嶺速度 stimp（呎）"></label>'+
+  '<div class="pp-set-note" id="ppSetNote"></div>'+
+ '</div>';
+document.body.appendChild(panel);
+
+var P={mode:null,distFt:15,slope:1.2,breakSlope:-1.0,grainDir:0,stimp:10.5,
+ aimCm:0,power:100,putts:0,holed:0,streak:0,setupKey:"",evalSeq:0,
+ brandSaved:null};
+function cfg(){return{slope:P.slope,breakSlope:P.breakSlope,
+ grainDir:P.grainDir,stimp:P.stimp};}
+function distM(){return Math.max(.25,P.distFt*0.3048);}
+function idealV0(){var o=cfg();o.holeDistM=distM();
+ return window.puttIdealV0?puttIdealV0(o):1.8;}
+function predict(aimCm,power){
+ var o=cfg();o.holeDistM=distM();
+ o.aimDeg=Math.atan2(aimCm/100,distM())*180/Math.PI;
+ o.v0=idealV0()*power/100;
+ return puttPhysics(o);
+}
+function suggest(){
+ var best=null,a,r,score;
+ for(a=-80;a<=80;a+=2){
+  r=predict(a,100);score=r.minDistM+(r.holed?-1:0);
+  if(!best||score<best.score)best={aim:a,score:score};
+ }
+ for(a=best.aim-2;a<=best.aim+2;a+=.5){
+  r=predict(a,100);score=r.minDistM+(r.holed?-1:0);
+  if(score<best.score)best={aim:a,score:score};
+ }
+ return best;
+}
+function grainLabel(){
+ var g=((P.grainDir%360)+360)%360;
+ if(g<45||g>315)return"順紋";
+ if(g>135&&g<225)return"逆紋";
+ return g<180?"右橫紋":"左橫紋";
+}
+function chipsHtml(){
+ var slopeChip=Math.abs(P.slope)<.3
+  ?'<span class="pp-chip" title="前後坡度">'+IC.flat+'平坦</span>'
+  :'<span class="pp-chip" title="前後坡度">'+
+   (P.slope>0?IC.slope:IC.slopeDown)+
+   (P.slope>0?"上坡 ":"下坡 ")+fmt(Math.abs(P.slope),1)+'%</span>';
+ var breakChip=Math.abs(P.breakSlope)<.3
+  ?'<span class="pp-chip" title="左右傾斜">'+IC.flat+'左右平</span>'
+  :'<span class="pp-chip" title="左右傾斜，球往低處彎">'+
+   (P.breakSlope>0?IC.breakR:IC.breakL)+
+   (P.breakSlope>0?"向右傾 ":"向左傾 ")+fmt(Math.abs(P.breakSlope),1)+'%</span>';
+ var stimpWord=P.stimp>=11?"快":P.stimp<=9.2?"慢":"中";
+ return slopeChip+breakChip+
+  '<span class="pp-chip blue" title="草紋方向（藍色箭頭）">'+IC.grain+
+   grainLabel()+'</span>'+
+  '<span class="pp-chip green" title="果嶺速度 stimp">'+IC.gauge+
+   '果速 '+fmt(P.stimp,1)+' '+stimpWord+'</span>';
+}
+function strategyText(sug){
+ var parts=[];
+ var aF=5.5/P.stimp;
+ var eff=P.distFt*(aF+9.81*P.slope/100)/aF;
+ if(P.slope>=.4)parts.push("上坡等效約 <b>"+fmt(eff,0)+
+  " 呎</b>，力道加、敢過洞");
+ else if(P.slope<=-.4)parts.push("下坡球會加速，<b>收力道</b>死速進洞");
+ if(Math.abs(P.breakSlope)>=.3){
+  parts.push("球往"+(P.breakSlope>0?"右":"左")+"彎，瞄洞口"+
+   (sug.aim<0?"左":sug.aim>0?"右":"")+
+   (Math.abs(sug.aim)>=2?" <b>"+Math.round(Math.abs(sug.aim))+" cm</b>":""));
+ }else parts.push("左右近乎平坦，直瞄洞口");
+ var g=grainLabel();
+ if(g==="順紋")parts.push("順紋球速快");
+ else if(g==="逆紋")parts.push("逆紋球速慢，力道再加");
+ else parts.push(g+"微推球");
+ if(P.stimp>=11)parts.push("果嶺快，力道輕");
+ else if(P.stimp<=9.2)parts.push("果嶺慢，力道足");
+ return parts.slice(0,3).join(" · ")+
+  ' <span style="color:#a98f66">橘線預測 · 綠線建議</span>';
+}
+function applyInputs(){
+ window.__puttCfg=cfg();
+ var yd=P.distFt/3;
+ ["simTarget","uxTarget","rangeTarget"].forEach(function(id){
+  var el=$(id);if(el)el.value=yd.toFixed(2);});
+ var dirEl=$("simDir");
+ if(dirEl)dirEl.value=(Math.atan2(P.aimCm/100,distM())*180/Math.PI).toFixed(2);
+ var spEl=$("simClubSpeed");
+ if(spEl)spEl.value=(idealV0()*P.power/100/0.28*3.6).toFixed(1);
+ var ch=$("simChallenge");if(ch)ch.value="putt";
+}
+var refreshQueued=false;
+function refresh(){
+ if(refreshQueued)return;refreshQueued=true;
+ requestAnimationFrame(function(){
+  refreshQueued=false;
+  if(!P.mode)return;
+  applyInputs();
+  var sug=suggest();
+  $("ppDist").textContent=fmt(P.distFt,1);
+  $("ppChips").innerHTML=chipsHtml();
+  $("ppStrategy").innerHTML=strategyText(sug);
+  $("ppAimOut").textContent=Math.abs(P.aimCm)<2?"洞口":
+   (P.aimCm<0?"左 ":"右 ")+Math.round(Math.abs(P.aimCm))+" cm";
+  $("ppPowOut").textContent=Math.round(P.power)+"%";
+  var aimEl=$("ppAim");
+  var maxAim=clamp(Math.round(distM()*Math.tan(.35)*100),18,80);
+  aimEl.min=-maxAim;aimEl.max=maxAim;
+  if(document.activeElement!==aimEl)aimEl.value=P.aimCm;
+  var powEl=$("ppPower");
+  if(document.activeElement!==powEl)powEl.value=P.power;
+  /* settings readouts */
+  $("ppSetDist").value=P.distFt;
+  $("ppSetDistOut").textContent=fmt(P.distFt,1)+" 呎";
+  $("ppSetSlope").value=P.slope;
+  $("ppSetSlopeOut").textContent=fmt(P.slope,1)+"%";
+  $("ppSetBreak").value=P.breakSlope;
+  $("ppSetBreakOut").textContent=fmt(P.breakSlope,1)+"%";
+  $("ppSetStimp").value=P.stimp;
+  $("ppSetStimpOut").textContent=fmt(P.stimp,1);
+  panel.querySelectorAll("[data-grain]").forEach(function(b){
+   b.setAttribute("aria-pressed",
+    parseFloat(b.dataset.grain)===P.grainDir?"true":"false");});
+  var RS=window.RangeStudio;
+  if(RS&&RS.scene&&RS.scene.ready&&RS.scene.setPuttView){
+   RS.scene.setPuttView(true,{
+    distM:distM(),slope:P.slope,breakSlope:P.breakSlope,
+    grainDir:P.grainDir,
+    previewPts:predict(P.aimCm,P.power).pts,
+    suggestPts:predict(sug.aim,100).pts,
+    aimPoint:{x:sug.aim/100}});
+  }else if(RS&&RS.ensureScene)RS.ensureScene();
+  if(typeof drawSim==="function")try{drawSim();}catch(e){}
+ });
+}
+function setMsg(html){$("ppMsg").innerHTML=html;}
+function seeded(seed){
+ var x=Math.sin(seed*127.1+311.7)*43758.5453;
+ return x-Math.floor(x);
+}
+function randomRead(seed){
+ P.slope=Math.round((seeded(seed+1)-.5)*4.6*5)/5;
+ P.breakSlope=Math.round((seeded(seed+2)-.5)*4.6*5)/5;
+ var grains=[0,0,45,90,135,180,-45,-90,-135];
+ P.grainDir=grains[Math.floor(seeded(seed+3)*grains.length)%grains.length];
+ P.stimp=Math.round((9+seeded(seed+4)*3)*2)/2;
+}
+function rangeSetup(random){
+ if(random){
+  var seed=Date.now()/1000+Math.random()*997;
+  P.distFt=Math.round((4+Math.pow(Math.random(),.8)*30)*2)/2;
+  randomRead(seed);
+  P.putts=0;
+ }
+ P.aimCm=0;P.power=100;
+ $("ppMode").textContent="果嶺推桿練習";
+ $("ppNew").hidden=false;$("ppAuto").hidden=true;
+ $("ppSetNote").textContent="距離、坡度、傾斜、草紋、果速都可調；"+
+  "橘色箭頭是下坡方向，藍色箭頭是草紋。";
+ setMsg("看等高線與箭頭判讀坡度，調瞄準與力道，或小幅擺動推桿（連手機時）。");
+ refresh();
+}
+function courseSetup(remYd){
+ var C=Course18.state,h=Course18.holes[C.hole-1];
+ var seed=C.hole*131+Math.round(C.ball.x*10)*7+
+  Math.round(C.ball.z*10)*13+C.strokes*17;
+ P.distFt=Math.max(1,remYd*3);
+ randomRead(seed);
+ P.aimCm=0;P.power=100;P.putts=0;
+ P.setupKey=C.hole+"|"+C.strokes+"|"+remYd.toFixed(2);
+ $("ppMode").textContent="第 "+C.hole+" 洞 · Par "+h[0]+
+  " · 第 "+(C.strokes+1)+" 桿";
+ $("ppNew").hidden=true;$("ppAuto").hidden=false;
+ $("ppSetNote").textContent="果嶺讀數依球的落點產生；"+
+  "橘色箭頭是下坡方向，藍色箭頭是草紋。每洞上限雙標準桿 "+
+  (h[0]*2)+" 桿。";
+ setMsg("攻上果嶺，手動推桿進洞完成本洞；不想推可按自動推桿。");
+ refresh();
+}
+function enter(mode){
+ P.mode=mode;window.__puttActive=true;
+ document.body.classList.add("putting");
+ panel.hidden=false;
+ if(mode==="range"){
+  var cap=$("brandCapsule");
+  if(cap){var act=cap.querySelector(".act");
+   if(act){P.brandSaved=act.innerHTML;
+    act.innerHTML="果嶺推桿 <small>PUTTING</small>";}}
+  rangeSetup(false);
+ }else{
+  courseSetup(Course18.remaining());
+ }
+}
+function exit(){
+ P.mode=null;window.__puttActive=false;P.setupKey="";
+ document.body.classList.remove("putting");
+ panel.hidden=true;
+ var RS=window.RangeStudio;
+ if(RS&&RS.scene&&RS.scene.setPuttView)RS.scene.setPuttView(false);
+ if(P.brandSaved!=null){
+  var cap=$("brandCapsule");
+  if(cap){var act=cap.querySelector(".act");
+   if(act)act.innerHTML=P.brandSaved;}
+  P.brandSaved=null;
+ }
+}
+function desiredMode(){
+ if(document.body.dataset.ux!=="sim")return null;
+ var home=$("actHome");
+ if(home&&!home.hidden)return null;
+ var club=$("simClub")&&$("simClub").value;
+ if(club!=="putter")return null;
+ var C=window.Course18&&Course18.state;
+ if(C&&C.active){
+  if(C.finished)return null;
+  var rem=Course18.remaining();
+  var lobby=$("courseLobby"),res=$("courseResult"),card=$("courseCard");
+  if(rem<=14&&rem>.35&&lobby.hidden&&res.hidden&&card.hidden)
+   return "course";
+  return null;
+ }
+ return "range";
+}
+function sync(){
+ var m=desiredMode();
+ if(m!==P.mode){
+  if(P.mode)exit();
+  if(m)enter(m);
+  return;
+ }
+ if(m==="course"){
+  var RS=window.RangeStudio;
+  if(RS&&RS.scene&&RS.scene.anim)return;
+  var C=Course18.state,rem=Course18.remaining();
+  var key=C.hole+"|"+C.strokes+"|"+rem.toFixed(2);
+  if(key!==P.setupKey)courseSetup(rem);
+  else if(RS&&RS.scene&&RS.scene.ready&&!RS.scene.puttView)refresh();
+ }else if(m==="range"){
+  var RS2=window.RangeStudio;
+  if(RS2&&RS2.scene&&RS2.scene.ready&&!RS2.scene.puttView)refresh();
+ }
+}
+setInterval(sync,350);
+var clubEl=$("simClub");
+if(clubEl)clubEl.addEventListener("change",function(){setTimeout(sync,60);});
+
+/* ---- controls ---- */
+$("ppAim").addEventListener("input",function(){
+ P.aimCm=parseFloat(this.value)||0;refresh();});
+$("ppPower").addEventListener("input",function(){
+ P.power=parseFloat(this.value)||100;refresh();});
+$("ppSuggest").addEventListener("click",function(){
+ var sug=suggest();P.aimCm=Math.round(sug.aim);P.power=100;refresh();
+ setMsg("已套用建議瞄準：洞口"+
+  (Math.abs(sug.aim)<2?"正中央":(sug.aim<0?"左 ":"右 ")+
+   Math.round(Math.abs(sug.aim))+" cm")+"，力道 100%。");
+});
+$("ppNew").addEventListener("click",function(){rangeSetup(true);});
+$("ppAuto").addEventListener("click",function(){
+ if(window.Course18)Course18.autoPutt();
+ setTimeout(sync,80);
+});
+$("ppPutt").addEventListener("click",function(){putt();});
+$("ppSetToggle").addEventListener("click",function(){
+ var box=$("ppSettings"),open=box.hidden;
+ box.hidden=!open;
+ this.setAttribute("aria-expanded",open?"true":"false");
+});
+[["ppSetDist","distFt"],["ppSetSlope","slope"],
+ ["ppSetBreak","breakSlope"],["ppSetStimp","stimp"]].forEach(function(pair){
+ $(pair[0]).addEventListener("input",function(){
+  if(P.mode!=="range")return;
+  P[pair[1]]=parseFloat(this.value);
+  if(pair[1]==="distFt")P.putts=0;
+  refresh();
+ });
+});
+panel.querySelectorAll("[data-grain]").forEach(function(b){
+ b.addEventListener("click",function(){
+  if(P.mode!=="range")return;
+  P.grainDir=parseFloat(b.dataset.grain);refresh();
+ });
+});
+function putt(){
+ if(!P.mode)return;
+ var RS=window.RangeStudio;
+ if(RS&&RS.scene&&RS.scene.anim)return;
+ applyInputs();
+ recordShot("manual-trigger");
+}
+function feedback(pr){
+ if(pr.holed)return "<b>進洞！</b>";
+ if(pr.lipOut)return "擦洞而過，力道太強，收一點。";
+ var ft=pr.endDistM*3.281;
+ var past=pr.endX>pr.holeDistM+.15,short=pr.endX<pr.holeDistM-.15;
+ var side=Math.abs(pr.endZ)>.12?(pr.endZ>0?"偏右":"偏左"):"方向準";
+ if(short)return "短了 "+fmt(ft,1)+" 呎，"+side+"，力道再加。";
+ if(past)return "過洞 "+fmt(ft,1)+" 呎，"+side+"，力道收一點。";
+ return "停在洞邊 "+fmt(ft,1)+" 呎，"+side+"。";
+}
+function scheduleEval(shot){
+ var pr=shot.puttResult;if(!pr)return;
+ var seq=++P.evalSeq;
+ var wait=(pr.rollTime/1.35)*1000+750;
+ setTimeout(function(){
+  if(seq!==P.evalSeq||!P.mode)return;
+  if(P.mode==="range"){
+   P.putts++;
+   if(pr.holed){
+    P.holed++;P.streak++;
+    setMsg("<b>進洞！</b>本果嶺 "+P.putts+" 推完成"+
+     (P.streak>1?" · 連進 "+P.streak+" 球":"")+"，換一球繼續。");
+    setTimeout(function(){
+     if(P.mode==="range"&&seq===P.evalSeq)rangeSetup(true);
+    },1900);
+   }else{
+    P.streak=0;
+    var past=pr.endX>pr.holeDistM;
+    if(past){P.slope=-P.slope;P.breakSlope=-P.breakSlope;
+     P.grainDir=(P.grainDir+180)%360;}
+    P.distFt=Math.max(1,pr.endDistM*3.281);
+    P.aimCm=0;P.power=100;
+    setMsg(feedback(pr)+" 第 "+(P.putts+1)+" 推，剩 "+
+     fmt(P.distFt,1)+" 呎。");
+    refresh();
+   }
+  }else{
+   setMsg(feedback(pr));
+  }
+ },wait);
+}
+/* capture the putt result onto the shot + drive panel feedback */
+if(typeof recordShot==="function"){
+ var prevRecordShot=recordShot;
+ recordShot=function(src){
+  var shot=prevRecordShot(src);
+  try{
+   if(shot&&shot.club==="putter"&&state.lastSim&&state.lastSim.putt&&
+      !shot.puttResult){
+    var r=state.lastSim;
+    shot.puttResult={holed:r.holed,lipOut:r.lipOut,endDistM:r.endDistM,
+     holeDistM:r.holeDistM,pacePct:r.pacePct,endX:r.endX,endZ:r.endZ,
+     rollTime:r.rollTime};
+   }
+   if(P.mode&&shot&&shot.club==="putter"&&
+      src!=="demo"&&src!=="slowmo-upload")scheduleEval(shot);
+  }catch(e){}
+  return shot;
+ };
+}
+window.PuttStudio={
+ putt:putt,
+ isActive:function(){return !!P.mode;},
+ setPowerFromSwing:function(power){
+  P.power=clamp(Math.round(power),40,165);
+  applyInputs();refresh();
+ },
+ sync:sync,state:P
+};
+})();
+</script>
+<style>
+/* ===== BODY & 3D split: 體態評估 / TPI 動態檢測 hub + guided wizard ===== */
+#bodyHub{max-width:980px;margin:14px auto 0}
+#bodyHub[hidden],#bodyUnitBar[hidden],#tpiWizard[hidden]{display:none!important}
+.bu-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 2px 14px}
+.bu-head b{font-family:"Barlow","Noto Sans TC",sans-serif;font-size:26px;
+ letter-spacing:.1em;color:#fff}
+.bu-head span{color:#c8b490;font-size:14px;font-weight:800}
+.bu-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bu-card{display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;
+ padding:22px 22px 18px;border-radius:22px;color:#f5e9d6;
+ background:linear-gradient(160deg,rgba(46,36,18,.92),rgba(14,20,14,.95));
+ border:1px solid rgba(255,205,140,.38);
+ box-shadow:0 16px 44px rgba(0,0,0,.45);transition:border-color .2s,transform .2s}
+.bu-card:hover{border-color:rgba(255,154,61,.85);transform:translateY(-2px)}
+.bu-card .bu-ic{width:58px;height:58px;border-radius:16px;display:flex;
+ align-items:center;justify-content:center;color:#ffb37a;
+ background:rgba(255,154,61,.13);border:1px solid rgba(255,205,140,.35)}
+.bu-card .bu-ic svg{width:36px;height:36px}
+.bu-card h3{margin:2px 0 0;font-size:23px;font-weight:900;color:#fff}
+.bu-card h3 small{display:block;font-family:"Barlow",sans-serif;font-size:12.5px;
+ letter-spacing:.22em;color:#ffb37a;margin-top:3px}
+.bu-card p{margin:0;font-size:14.5px;line-height:1.6;color:#d8c9a8;font-weight:700}
+.bu-steps{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.bu-steps i{font-style:normal;font-size:12.5px;font-weight:900;color:#ffe9c9;
+ padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.06);
+ border:1px solid rgba(255,233,201,.22)}
+.bu-go{margin-top:auto;padding-top:8px;font-weight:900;color:#ff9a3d;font-size:15.5px}
+.bu-slim{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;
+ padding:14px 18px;border-radius:16px;cursor:pointer;text-align:left;
+ color:#e9f2e4;background:rgba(20,32,22,.85);
+ border:1px solid rgba(126,226,160,.30);font-size:15.5px;font-weight:900}
+.bu-slim svg{width:26px;height:26px;color:#7ee2a0;flex:none}
+.bu-slim small{color:#a9c4ae;font-weight:700;margin-left:2px}
+.bu-slim .bu-go{margin:0 0 0 auto;padding:0}
+#bodyUnitBar{max-width:980px;margin:12px auto 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bodyUnitBar button{display:inline-flex;align-items:center;gap:7px;min-height:44px;
+ padding:9px 17px;border-radius:999px;cursor:pointer;font-size:14.5px;font-weight:900;
+ color:#ffd9a0;background:rgba(255,154,61,.10);border:1px solid rgba(255,205,140,.35)}
+#bodyUnitBar button svg{width:18px;height:18px}
+#bodyUnitBar button[aria-pressed="true"]{background:#ff7a1a;color:#1c1206;border-color:#ff7a1a}
+#bodyUnitBar .bu-note{margin-left:auto;color:#a98f66;font-size:12.5px;font-weight:800}
+/* unit visibility */
+body[data-bodyunit="hub"] #captureCard,body[data-bodyunit="hub"] #tpiCard,
+body[data-bodyunit="tpi"] #captureCard,body[data-bodyunit="tpi"] #tpiCard{display:none!important}
+body[data-bodyunit="posture"] #tpiCard>*:not(.bu-report){display:none!important}
+body[data-bodyunit="posture"] #captureCard>p{display:none!important}
+body[data-bodyunit="posture"] #captureCard .live-stage{display:none!important}
+body[data-bodyunit="hub"] #scanHero,body[data-bodyunit="hub"] #scanFlowBar,
+body[data-bodyunit="hub"] #tpiFold,body[data-bodyunit="hub"] #bodyFold,
+body[data-bodyunit="tpi"] #scanHero,body[data-bodyunit="tpi"] #scanFlowBar,
+body[data-bodyunit="tpi"] #tpiFold,body[data-bodyunit="tpi"] #bodyFold,
+body[data-bodyunit="posture"] #scanHero,body[data-bodyunit="posture"] #scanFlowBar,
+body[data-bodyunit="posture"] #bodyFold{display:none!important}
+body[data-bodyunit="posture"] #tpiFold>summary{display:none!important}
+body[data-bodyunit="hub"] #panel-golf.active,
+body[data-bodyunit="tpi"] #panel-golf.active,
+body[data-bodyunit="posture"] #panel-golf.active{overflow-y:auto!important}
+#bodyHub,#bodyUnitBar,#tpiWizard{flex:none;width:100%}
+body[data-bodyunit="posture"] #tpiFold.scan-fold[open]{position:static;
+ overflow:visible;box-shadow:none;inset:auto}
+/* TPI wizard */
+#tpiWizard{max-width:980px;margin:14px auto 0;color:#f5e9d6;border-radius:22px;
+ background:linear-gradient(165deg,rgba(38,30,16,.94),rgba(13,18,12,.96));
+ border:1px solid rgba(255,205,140,.40);padding:18px 20px 16px;
+ box-shadow:0 20px 54px rgba(0,0,0,.5)}
+.tw-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tw-top b{font-family:"Barlow","Noto Sans TC",sans-serif;letter-spacing:.14em;
+ font-size:16px;color:#ffd9a0}
+.tw-count{margin-left:auto;font-family:"Barlow",sans-serif;font-size:17px;
+ font-weight:700;color:#fff}
+.tw-bar{height:7px;border-radius:99px;background:rgba(255,255,255,.09);
+ margin:10px 0 4px;overflow:hidden}
+.tw-bar i{display:block;height:100%;border-radius:99px;
+ background:linear-gradient(90deg,#ff9a3d,#ff7a1a);transition:width .35s}
+.tw-dots{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 2px}
+.tw-dots button{flex:none;width:27px;height:27px;border-radius:50%;cursor:pointer;padding:0;
+ font-size:11.5px;font-weight:900;color:#d8c49c;background:rgba(255,255,255,.06);
+ border:1px solid rgba(255,233,201,.25)}
+.tw-dots button.pass{background:rgba(74,222,128,.22);color:#86efac;border-color:rgba(74,222,128,.5)}
+.tw-dots button.limited{background:rgba(251,191,36,.22);color:#fcd34d;border-color:rgba(251,191,36,.55)}
+.tw-dots button.on{outline:2px solid #ff7a1a;outline-offset:1px;color:#fff}
+.tw-main{display:grid;grid-template-columns:300px 1fr;gap:20px;margin-top:12px;align-items:start}
+.tw-demo{border-radius:18px;background:radial-gradient(120% 100% at 50% 0%,#22331f 0%,#101a10 70%);
+ border:1px solid rgba(255,233,201,.18);padding:10px}
+.tw-demo svg{width:100%;height:auto;display:block}
+.tw-name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tw-name h3{margin:0;font-size:27px;font-weight:900;color:#fff}
+.tw-view{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;
+ border-radius:999px;background:rgba(125,211,252,.12);color:#a5ddfc;
+ border:1px solid rgba(125,211,252,.4);font-size:13px;font-weight:900}
+.tw-view svg{width:16px;height:16px}
+.tw-guide{font-size:16.5px;line-height:1.65;font-weight:700;color:#efe3c8;margin:10px 0 0}
+.tw-side{display:flex;gap:8px;margin-top:14px}
+.tw-side button{min-height:46px;padding:9px 22px;border-radius:999px;cursor:pointer;
+ font-size:15px;font-weight:900;color:#ffd9a0;background:rgba(255,154,61,.10);
+ border:1px solid rgba(255,205,140,.4)}
+.tw-side button[aria-pressed="true"]{background:#ff7a1a;color:#1c1206;border-color:#ff7a1a}
+.tw-result{margin-top:14px;font-size:15.5px;font-weight:900}
+.tw-result .pass{color:#86efac}.tw-result .limited{color:#fcd34d}
+.tw-result .none{color:#a98f66}
+.tw-btns{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.tw-btns button{display:inline-flex;align-items:center;gap:7px;min-height:52px;
+ padding:11px 20px;border-radius:999px;cursor:pointer;font-size:15.5px;font-weight:900;
+ color:#ffd9a0;background:rgba(255,154,61,.13);border:1px solid rgba(255,205,140,.45)}
+.tw-btns button svg{width:19px;height:19px}
+.tw-btns button.primary{background:#ff7a1a;color:#1c1206;border-color:#ff7a1a;
+ font-size:17px;padding:11px 28px}
+.tw-btns button:disabled{opacity:.55;cursor:wait}
+.tw-btns .tw-nav{margin-left:auto;display:flex;gap:9px}
+.tw-live{margin-top:16px}
+.tw-live .live-stage{min-height:0}
+.tw-sum h3{margin:4px 0 6px;font-size:25px;color:#fff}
+.tw-sum p{font-size:15.5px;line-height:1.65;font-weight:700;color:#efe3c8}
+.tw-sum ul{margin:8px 0;padding-left:20px;font-size:14.5px;line-height:1.7;
+ font-weight:700;color:#d8c9a8}
+@media(max-width:760px){
+ .bu-cards{grid-template-columns:1fr}
+ .bu-card{padding:18px}
+ .tw-main{grid-template-columns:1fr;gap:12px}
+ .tw-demo{max-width:300px;margin:0 auto;width:100%}
+ .tw-name h3{font-size:23px}
+ .tw-btns .tw-nav{margin-left:0}
+ #bodyUnitBar .bu-note{display:none}
+}
+</style>
+<script>
+/* ===== BODY & 3D split into two simple units =====
+   1) 體態評估: front + side photo capture -> Chinese report (existing
+      capture card + report block, trimmed to one screen flow).
+   2) TPI 動態檢測: one guided item at a time — big demo figure, one-line
+      instruction, live skeleton stage, measure / mark, progress dots.
+   Reuses TPI_ITEMS, measureTpi and state.tpi unchanged. */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc(x){return String(x==null?"":x).replace(/[&<>"]/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+var ICON={
+ posture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="4.6" r="2.1"/><path d="M9 7.4v5.2M5.6 9.6h6.8M9 12.6 6.8 20M9 12.6l2.2 7.4"/><path d="M17.5 3.8v16.4M15.4 6.2l2.1-2.4 2.1 2.4M15.4 17.8l2.1 2.4 2.1-2.4" opacity=".65"/></svg>',
+ tpi:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.4" r="2.1"/><path d="M12 6.8v5.4M12 8.6 6.4 6.2M12 8.6l5.6-2.4M12 12.2 8.6 20M12 12.2l3.4 7.8"/><path d="M3.6 12.8a9.4 9.4 0 0 0 3.2 5.4M20.4 12.8a9.4 9.4 0 0 1-3.2 5.4" opacity=".65"/></svg>',
+ cube:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 7.4v9.2L12 21l-8-4.4V7.4Z"/><path d="M12 12 20 7.4M12 12v9M12 12 4 7.4"/></svg>',
+ cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="13" height="10" rx="2.4"/><path d="m16 10.6 5-2.8v8.4l-5-2.8"/></svg>',
+ play:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="m10 8.8 5 3.2-5 3.2Z" fill="currentColor" stroke="none"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>',
+ warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.4M12 17.2v.2"/></svg>',
+ prev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 5-7 7 7 7"/></svg>',
+ next:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 5 7 7-7 7"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/></svg>'
+};
+/* demo poses: joint coords in a 200x200 box.
+   [head,neck,shL,shR,elbL,elbR,wrL,wrR,hipL,hipR,kneeL,kneeR,ankL,ankR] */
+var BASE=[[100,32],[100,52],[78,58],[122,58],[70,88],[130,88],[74,116],[126,116],
+ [88,110],[112,110],[86,146],[114,146],[84,182],[116,182]];
+function pose(over){var p=BASE.map(function(j){return j.slice();});
+ Object.keys(over||{}).forEach(function(k){p[+k]=over[k];});return p;}
+var POSES={
+ pelvicTilt:{p:pose({0:[94,32],1:[97,52],2:[97,58],3:[99,58],4:[110,86],5:[112,86],
+  6:[106,112],7:[108,112],8:[102,110],9:[104,110],10:[99,146],11:[101,146],
+  12:[97,182],13:[99,182]}),arc:[118,110,20,-50,50]},
+ pelvicRot:{p:pose({4:[86,86],5:[114,86],6:[112,104],7:[88,104],
+  8:[84,104],9:[116,116]}),arc:[100,132,34,200,340]},
+ trunkRot:{p:pose({2:[70,48],3:[130,68],4:[84,80],5:[116,88],6:[112,98],7:[88,84]}),
+  arc:[100,44,40,205,335]},
+ overheadSquat:{p:pose({0:[100,56],1:[100,74],2:[82,80],3:[118,80],4:[78,46],
+  5:[122,46],6:[72,18],7:[128,18],8:[86,126],9:[114,126],10:[68,148],11:[132,148],
+  12:[74,182],13:[126,182]})},
+ toeTouch:{p:pose({0:[68,124],1:[82,112],2:[84,114],3:[86,116],4:[76,140],
+  5:[78,142],6:[70,166],7:[72,168],8:[110,98],9:[112,98],10:[110,140],11:[112,140],
+  12:[108,182],13:[114,182]})},
+ shoulder9090:{p:pose({5:[148,58],7:[148,24]}),arc:[148,58,24,-90,10]},
+ singleLeg:{p:pose({4:[62,84],5:[138,84],6:[86,108],7:[114,108],
+  11:[130,126],13:[110,154]})},
+ gluteBridge:{p:pose({0:[34,166],1:[52,164],2:[54,162],3:[56,166],4:[66,176],
+  5:[68,178],6:[84,180],7:[86,182],8:[100,142],9:[102,146],10:[138,126],
+  11:[148,120],12:[144,168],13:[184,112]})},
+ lowerRot:{p:pose({4:[62,84],5:[138,84],6:[86,108],7:[114,108],
+  11:[128,128],13:[108,156]}),arc:[100,132,34,200,340]},
+ seatedTrunk:{p:pose({2:[72,50],3:[128,66],4:[86,82],5:[114,90],6:[110,100],
+  7:[90,86],8:[88,118],9:[112,118],10:[88,148],11:[112,148],12:[88,180],13:[112,180]}),
+  chair:true,arc:[100,42,40,205,335]},
+ latLength:{p:pose({4:[84,40],5:[116,40],6:[90,14],7:[110,14]})},
+ neckRot:{p:pose({0:[114,32]}),arc:[100,30,26,200,340]},
+ wristHinge:{p:pose({5:[140,62],7:[166,40]}),arc:[152,58,20,-80,30]},
+ ankleMob:{p:pose({0:[92,30],1:[94,50],2:[94,56],3:[96,56],4:[82,84],5:[84,84],
+  6:[78,110],7:[80,110],8:[92,104],9:[94,104],10:[126,128],11:[66,140],
+  12:[128,182],13:[42,182]}),wall:true}
+};
+function poseSvg(key){
+ var d=POSES[key]||{p:BASE},p=d.p;
+ function L(a,b){return '<line x1="'+p[a][0]+'" y1="'+p[a][1]+'" x2="'+p[b][0]+
+  '" y2="'+p[b][1]+'"/>';}
+ var bones=[[1,2],[1,3],[2,4],[4,6],[3,5],[5,7],[2,8],[3,9],[8,9],
+  [8,10],[10,12],[9,11],[11,13],[0,1]];
+ var s='<svg viewBox="0 0 200 200" role="img" aria-label="動作示範">';
+ s+='<line x1="14" y1="186" x2="186" y2="186" stroke="rgba(255,233,201,.28)" stroke-width="2.4" stroke-linecap="round"/>';
+ if(d.wall)s+='<line x1="152" y1="30" x2="152" y2="186" stroke="rgba(125,211,252,.55)" stroke-width="3" stroke-linecap="round"/>';
+ if(d.chair)s+='<path d="M72 122h56M80 122v58M120 122v58M72 74v48" stroke="rgba(125,211,252,.5)" stroke-width="3" fill="none" stroke-linecap="round"/>';
+ if(d.arc){
+  var a=d.arc,r=a[2],a0=a[3]*Math.PI/180,a1=a[4]*Math.PI/180;
+  var x0=a[0]+r*Math.cos(a0),y0=a[1]+r*Math.sin(a0);
+  var x1=a[0]+r*Math.cos(a1),y1=a[1]+r*Math.sin(a1);
+  s+='<path d="M'+x0.toFixed(1)+' '+y0.toFixed(1)+' A'+r+' '+r+' 0 0 1 '+
+   x1.toFixed(1)+' '+y1.toFixed(1)+'" fill="none" stroke="#ff9a3d" stroke-width="3" stroke-linecap="round"/>'+
+   '<circle cx="'+x1.toFixed(1)+'" cy="'+y1.toFixed(1)+'" r="4" fill="#ff9a3d"/>';
+ }
+ s+='<g stroke="#f3e7cf" stroke-width="6.5" stroke-linecap="round">'+
+  bones.map(function(b){return L(b[0],b[1]);}).join("")+'</g>';
+ s+='<circle cx="'+p[0][0]+'" cy="'+p[0][1]+'" r="11.5" fill="#f3e7cf"/>';
+ s+='<g fill="#ff9a3d">'+[2,3,8,9].map(function(j){
+  return '<circle cx="'+p[j][0]+'" cy="'+p[j][1]+'" r="4.6"/>';}).join("")+'</g>';
+ s+='</svg>';
+ return s;
+}
+var unit=null,idx=0,side="left",pollTimer=null;
+var panel=$("panel-golf"),captureCard=$("captureCard"),tpiCard=$("tpiCard");
+if(!panel||!captureCard||!tpiCard)return;
+/* tag the report block inside tpiCard so posture mode can show only it */
+(function(){
+ var h3s=tpiCard.querySelectorAll("h3"),tag=false;
+ Array.prototype.forEach.call(tpiCard.children,function(el){
+  if(el.tagName==="H3"&&el.textContent.indexOf("完整評估報告")>=0)tag=true;
+  if(tag)el.classList.add("bu-report");
+ });
+ var h2=captureCard.querySelector("h2");
+ if(h2)h2.textContent="體態評估 · 正面＋側面照片";
+ var step3=captureCard.querySelector('[data-capstep="tpi"]');
+ if(step3)step3.textContent="3 中文報告";
+})();
+/* hub + unit bar + wizard shells */
+var hub=document.createElement("div");hub.id="bodyHub";hub.hidden=true;
+hub.innerHTML=
+ '<div class="bu-head"><b>BODY &amp; 3D</b><span>選一個單元開始 · 一次一件事</span></div>'+
+ '<div class="bu-cards">'+
+ '<button type="button" class="bu-card" data-bu="posture">'+
+  '<span class="bu-ic">'+ICON.posture+'</span>'+
+  '<h3>體態評估<small>POSTURE REPORT</small></h3>'+
+  '<p>站好拍正面＋側面兩張照片，推估姿勢角度，產生中文體態報告。</p>'+
+  '<span class="bu-steps"><i>1 正面照片</i><i>2 側面照片</i><i>3 中文報告</i></span>'+
+  '<span class="bu-go">開始體態評估 →</span></button>'+
+ '<button type="button" class="bu-card" data-bu="tpi">'+
+  '<span class="bu-ic">'+ICON.tpi+'</span>'+
+  '<h3>TPI 動態檢測<small>MOVEMENT SCREEN</small></h3>'+
+  '<p>14 項指定動作逐項引導，一次一項大畫面示範，即時骨架判讀通過／受限。</p>'+
+  '<span class="bu-steps"><i>逐項引導</i><i>即時骨架</i><i>通過／受限</i></span>'+
+  '<span class="bu-go">開始動態檢測 →</span></button>'+
+ '</div>'+
+ '<button type="button" class="bu-slim" data-bu="3d">'+ICON.cube+
+  '<span>即時 3D 動作<small>雙機立體骨架 · 揮桿發力順序</small></span>'+
+  '<span class="bu-go">開啟 →</span></button>';
+panel.insertBefore(hub,panel.firstChild);
+var bar=document.createElement("div");bar.id="bodyUnitBar";bar.hidden=true;
+bar.innerHTML=
+ '<button type="button" data-bu="hub">'+ICON.grid+'選單</button>'+
+ '<button type="button" data-bu="posture" aria-pressed="false">'+ICON.posture+'體態評估</button>'+
+ '<button type="button" data-bu="tpi" aria-pressed="false">'+ICON.tpi+'TPI 動態檢測</button>'+
+ '<span class="bu-note">參考 TPI 篩檢概念 · 非官方認證 · 非醫療診斷</span>';
+panel.insertBefore(bar,hub.nextSibling);
+var wiz=document.createElement("div");wiz.id="tpiWizard";wiz.hidden=true;
+panel.appendChild(wiz);
+var twBody=document.createElement("div");wiz.appendChild(twBody);
+var twLive=document.createElement("div");twLive.className="tw-live";wiz.appendChild(twLive);
+/* reuse the capture card's live stage node: the sync loop only knows
+   stages registered at init, and posture mode hides that duplicate */
+var capStage=captureCard.querySelector(".live-stage");
+if(capStage){capStage.classList.remove("scan-hide");twLive.appendChild(capStage);}
+function setUnit(u){
+ unit=u;
+ document.body.dataset.bodyunit=u||"";
+ hub.hidden=u!=="hub";
+ bar.hidden=!(u==="posture"||u==="tpi");
+ wiz.hidden=u!=="tpi";
+ bar.querySelectorAll("[data-bu]").forEach(function(b){
+  if(b.dataset.bu==="posture"||b.dataset.bu==="tpi")
+   b.setAttribute("aria-pressed",b.dataset.bu===u?"true":"false");
+ });
+ if(u==="tpi")renderWizard();
+ if(u==="posture"){var fold=$("tpiFold");if(fold)fold.open=true;}
+ if(u==="posture"||u==="tpi"||u==="hub"){
+  panel.scrollTop=0;window.scrollTo(0,0);
+ }
+}
+document.addEventListener("click",function(e){
+ var b=e.target&&e.target.closest?e.target.closest("[data-bu]"):null;
+ if(!b)return;
+ var u=b.dataset.bu;
+ if(u==="3d"){
+  var go=document.querySelector('[data-uxgo="3d"]');
+  if(go)go.click();
+  return;
+ }
+ setUnit(u);
+});
+/* enter/leave detection: hub first whenever BODY opens */
+setInterval(function(){
+ var inBody=document.body.dataset.ux==="app"&&document.body.dataset.app==="body";
+ if(inBody&&!unit)setUnit("hub");
+ if(!inBody&&unit)setUnit(null);
+ /* keep capture-flow wording inside the posture unit */
+ if(unit==="posture"){
+  var btn=$("btnCapStart");
+  if(btn&&btn.textContent.indexOf("前往 TPI")>=0)
+   btn.textContent="確認完成，看中文報告";
+ }
+},350);
+/* ---------- TPI wizard ---------- */
+function items(){return (typeof TPI_ITEMS!=="undefined")?TPI_ITEMS:[];}
+function slotOf(item){return item.key+(item.side?":"+side:"");}
+function resultOf(item){
+ var st=(typeof state!=="undefined"&&state.tpi)?state.tpi:{};
+ if(item.side){
+  var l=st[item.key+":left"],r=st[item.key+":right"];
+  if((l&&l.result==="limited")||(r&&r.result==="limited"))return"limited";
+  if(l&&r)return"pass";
+  return l||r?"partial":"none";
+ }
+ var v=st[item.key];
+ return v?v.result:"none";
+}
+function doneCount(){
+ return items().filter(function(it){
+  var r=resultOf(it);return r==="pass"||r==="limited";}).length;
+}
+function renderWizard(){
+ var list=items();if(!list.length){twBody.innerHTML="<p>TPI 項目載入中…</p>";return;}
+ if(idx>=list.length){renderSummary();return;}
+ var item=list[idx],slot=slotOf(item);
+ var st=(typeof state!=="undefined"&&state.tpi)?state.tpi:{};
+ var r=st[slot];
+ var dots=list.map(function(it,i){
+  var rr=resultOf(it);
+  return '<button type="button" data-tw-go="'+i+'" class="'+
+   (rr==="pass"?"pass":rr==="limited"?"limited":"")+(i===idx?" on":"")+
+   '" aria-label="第 '+(i+1)+' 項 '+esc(it.name)+'">'+(i+1)+'</button>';
+ }).join("");
+ var resultHtml=r
+  ?'<span class="'+r.result+'">'+(r.result==="pass"?"✓ 通過":"! 受限")+'</span>'+
+   (r.value!=null?' · '+esc((+r.value).toFixed(1))+' '+esc(item.unit)+'（骨架判讀估計）'
+    :'（手動標記）')
+  :'<span class="none">尚未檢測這一項</span>';
+ twBody.innerHTML=
+  '<div class="tw-top"><b>TPI 動態檢測</b><span class="tw-count">第 '+(idx+1)+
+   ' / '+list.length+' 項 · 已完成 '+doneCount()+'</span></div>'+
+  '<div class="tw-bar"><i style="width:'+Math.round(doneCount()/list.length*100)+'%"></i></div>'+
+  '<div class="tw-dots">'+dots+'</div>'+
+  '<div class="tw-main">'+
+   '<div class="tw-demo">'+poseSvg(item.key)+'</div>'+
+   '<div>'+
+    '<div class="tw-name"><h3>'+esc(item.name)+'</h3>'+
+     '<span class="tw-view">'+ICON.cam+'手機放'+esc(item.view)+'</span></div>'+
+    '<p class="tw-guide">'+esc(item.guide)+'</p>'+
+    (item.side?'<div class="tw-side" role="group" aria-label="檢測側別">'+
+     '<button type="button" data-tw-side="left" aria-pressed="'+(side==="left")+'">左側</button>'+
+     '<button type="button" data-tw-side="right" aria-pressed="'+(side==="right")+'">右側</button></div>':"")+
+    '<div class="tw-result" aria-live="polite">'+resultHtml+'</div>'+
+    '<div class="tw-btns">'+
+     '<button type="button" class="primary" id="twMeasure">'+ICON.play+'開始量測 6 秒</button>'+
+     '<button type="button" data-tw-mark="pass">'+ICON.check+'標記通過</button>'+
+     '<button type="button" data-tw-mark="limited">'+ICON.warn+'標記受限</button>'+
+     '<span class="tw-nav">'+
+      '<button type="button" data-tw-nav="-1" '+(idx===0?"disabled":"")+'>'+ICON.prev+'上一項</button>'+
+      '<button type="button" data-tw-nav="1">'+(idx===list.length-1?"看結果":"下一項")+ICON.next+'</button>'+
+     '</span>'+
+    '</div>'+
+   '</div>'+
+  '</div>';
+ if(window.__reportTest&&window.__reportTest.syncLiveStages)
+  try{window.__reportTest.syncLiveStages();}catch(e){}
+ var mb=$("twMeasure");
+ if(mb)mb.addEventListener("click",function(){
+  if(typeof measureTpi!=="function")return;
+  var before=st[slot]&&st[slot].at;
+  measureTpi(slot,mb);
+  if(pollTimer)clearInterval(pollTimer);
+  var waited=0;
+  pollTimer=setInterval(function(){
+   waited+=400;
+   var now=(typeof state!=="undefined"&&state.tpi)?state.tpi[slot]:null;
+   if(now&&now.at!==before){
+    clearInterval(pollTimer);pollTimer=null;
+    renderWizard();
+   }else if(waited>45000){clearInterval(pollTimer);pollTimer=null;}
+  },400);
+ });
+}
+function renderSummary(){
+ var list=items();
+ var pass=0,limited=[];
+ list.forEach(function(it){
+  var r=resultOf(it);
+  if(r==="pass")pass++;
+  else if(r==="limited")limited.push(it);
+ });
+ var dots=list.map(function(it,i){
+  var rr=resultOf(it);
+  return '<button type="button" data-tw-go="'+i+'" class="'+
+   (rr==="pass"?"pass":rr==="limited"?"limited":"")+
+   '" aria-label="第 '+(i+1)+' 項 '+esc(it.name)+'">'+(i+1)+'</button>';
+ }).join("");
+ twBody.innerHTML=
+  '<div class="tw-top"><b>TPI 動態檢測</b><span class="tw-count">完成 '+
+   doneCount()+' / '+list.length+'</span></div>'+
+  '<div class="tw-bar"><i style="width:'+Math.round(doneCount()/list.length*100)+'%"></i></div>'+
+  '<div class="tw-dots">'+dots+'</div>'+
+  '<div class="tw-sum"><h3>檢測結果</h3>'+
+  '<p>通過 <b style="color:#86efac">'+pass+'</b> 項 · 受限 <b style="color:#fcd34d">'+
+   limited.length+'</b> 項'+(doneCount()<list.length?' · 還有 '+(list.length-doneCount())+' 項未測（點上方數字補測）':"")+'</p>'+
+  (limited.length?'<p>受限項目與訓練方向：</p><ul>'+limited.map(function(it){
+    return '<li><b>'+esc(it.name)+'</b> — '+esc(it.train)+'</li>';}).join("")+'</ul>'
+   :'<p>目前沒有受限項目，維持活動度與力量訓練即可。</p>')+
+  '<div class="tw-btns">'+
+   '<button type="button" class="primary" data-tw-report="1">產生完整報告</button>'+
+   '<button type="button" data-tw-nav="-1">'+ICON.prev+'回上一項</button>'+
+   '<button type="button" data-bu="hub">'+ICON.grid+'回選單</button>'+
+  '</div></div>';
+}
+wiz.addEventListener("click",function(e){
+ var go=e.target.closest?e.target.closest("[data-tw-go]"):null;
+ if(go){idx=+go.dataset.twGo;renderWizard();return;}
+ var sd=e.target.closest?e.target.closest("[data-tw-side]"):null;
+ if(sd){side=sd.dataset.twSide;renderWizard();return;}
+ var mk=e.target.closest?e.target.closest("[data-tw-mark]"):null;
+ if(mk){
+  var item=items()[idx];if(!item)return;
+  if(typeof state!=="undefined"){
+   state.tpi=state.tpi||{};
+   state.tpi[slotOf(item)]={result:mk.dataset.twMark,value:null,
+    source:"manual",at:new Date().toISOString()};
+  }
+  if(typeof renderTpiList==="function")try{renderTpiList();}catch(e2){}
+  renderWizard();return;
+ }
+ var nav=e.target.closest?e.target.closest("[data-tw-nav]"):null;
+ if(nav){idx=Math.max(0,Math.min(items().length,idx+(+nav.dataset.twNav)));
+  renderWizard();return;}
+ var rp=e.target.closest?e.target.closest("[data-tw-report]"):null;
+ if(rp){
+  setUnit("posture");
+  setTimeout(function(){
+   var b=$("btnFullReport2");if(b)b.click();
+   var out=$("reportOut");
+   if(out)out.scrollIntoView({behavior:"smooth",block:"start"});
+  },350);
+ }
+});
+window.BodyUnits={setUnit:setUnit,state:function(){return{unit:unit,idx:idx};}};
+})();
+</script>
+
 </body>
 </html>
