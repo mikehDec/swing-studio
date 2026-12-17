@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="2026.12.17-13">
+<meta name="app-version" content="2026.12.17-14">
 <meta http-equiv="Cache-Control" content="no-cache">
 <style>
 /* boot screen: painted first, hides every intermediate layout (old tab
@@ -2549,7 +2549,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
  <h1><svg class="dlm-logo" viewBox="0 0 320 124" role="img" aria-label="動了嗎？" focusable="false"><g aria-hidden="true"><g transform="translate(12 0) skewX(-6)"><text class="b" x="0" y="88" font-size="76" transform="scale(.82 1)">重</text><path class="s" d="M92 44 70 64 90 78 74 110M66 68 22 114"/><circle class="b" cx="80" cy="24" r="12"/></g><text class="i" x="112" y="88" font-size="76">了</text><text class="i" x="184" y="88" font-size="76">嗎</text><text class="b" x="260" y="88" font-size="72">？</text><rect class="b" x="157" y="104" width="54" height="6"/></g></svg><small>GOLF SIMULATOR</small></h1>
  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
  <div class="stage" id="bootStage">載入介面…</div>
- <div class="ver">版本 2026.12.17-13</div>
+ <div class="ver">版本 2026.12.17-14</div>
 </div>
 <script>
 (function(){
@@ -2611,7 +2611,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
    }
    if(!/^https?:$/.test(location.protocol))return;
    var mine=(document.querySelector('meta[name="app-version"]')||{}).content;
-   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy0xMyJ9Cg=="+Date.now(),{cache:"no-store"})
+   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy0xNCJ9"+Date.now(),{cache:"no-store"})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
      if(!j||!j.version||j.version===mine)return;
@@ -3726,6 +3726,8 @@ function angleAt(a,b,c){
   var cos=Math.max(-1,Math.min(1,(v1x*v2x+v1y*v2y)/(m1*m2)));
   return Math.acos(cos)*180/Math.PI;
 }
+function normTilt(a,b){var t=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+  while(t>90)t-=180;while(t<-90)t+=180;return t;}
 function computeMetrics(lm,world){
   function p(i){ return lm[i]; }
   function mid(a,b){ return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}; }
@@ -3738,8 +3740,8 @@ function computeMetrics(lm,world){
     shoulderL:angleAt(p(13),p(11),p(23)), shoulderR:angleAt(p(14),p(12),p(24)),
     elbowL:angleAt(p(11),p(13),p(15)), elbowR:angleAt(p(12),p(14),p(16)),
     trunk:trunk,
-    pelvisTilt:Math.atan2(p(24).y-p(23).y,p(24).x-p(23).x)*180/Math.PI,
-    shoulderTilt:Math.atan2(p(12).y-p(11).y,p(12).x-p(11).x)*180/Math.PI,
+    pelvisTilt:normTilt(p(23),p(24)),
+    shoulderTilt:normTilt(p(11),p(12)),
     hipHeight:1-hipC.y, hipX:hipC.x
   };
   m.symKnee=(m.kneeL!=null&&m.kneeR!=null)?Math.abs(m.kneeL-m.kneeR):null;
@@ -3748,7 +3750,7 @@ function computeMetrics(lm,world){
   function turn(a,b){ return Math.atan2((w[b].z||0)-(w[a].z||0), Math.abs(w[b].x-w[a].x)+0.0001)*180/Math.PI; }
   m.shoulderTurn=turn(11,12); m.hipTurn=turn(23,24);
   m.xFactor=Math.abs(m.shoulderTurn-m.hipTurn);
-  m.headTilt=Math.atan2(p(8).y-p(7).y,p(8).x-p(7).x)*180/Math.PI;
+  m.headTilt=normTilt(p(7),p(8));
   var ankleC=mid(p(27),p(28));
   m.headSway=p(0).x-ankleC.x; m.weightShift=hipC.x-ankleC.x;
   m.handHeight=1-(p(15).y+p(16).y)/2;
@@ -4084,7 +4086,7 @@ function poseVideoFor(pos,primary){
 }
 function loop(ts){
   rafId=requestAnimationFrame(loop);
-  if(!pose||poseBusy) return;
+  if(document.hidden||!pose||poseBusy) return;
   if(ts-lastSend<16) return;               /* poseBusy gates real rate; allow up to 60fps */
   var primary=typeof effectivePrimarySlot==="function"
     ?effectivePrimarySlot():null;
@@ -6867,7 +6869,14 @@ function autoSwingTick(lm,m,t){
  if(!$("autoSwingOn")||!$("autoSwingOn").checked||!lm||!m)return;
  if(window.__lastInfer===autoSwing.lastInfer)return; /* only fresh pose results */
  autoSwing.lastInfer=window.__lastInfer;
+ var vis=Math.min(lm[15].visibility==null?1:lm[15].visibility,
+  lm[16].visibility==null?1:lm[16].visibility);
+ if(vis<0.35)return; /* 手腕被遮擋時不判讀，避免誤觸發 */
  var hand={x:(lm[15].x+lm[16].x)/2,y:(lm[15].y+lm[16].y)/2};
+ if(autoSwing.lastHand&&Math.hypot(hand.x-autoSwing.lastHand.x,
+    hand.y-autoSwing.lastHand.y)>0.35){
+  autoSwing.lastHand=hand;autoSwing.lastT=t;return; /* 骨架跳點，忽略這一格 */
+ }
  var speed=0;
  if(autoSwing.lastHand&&t>autoSwing.lastT){
   speed=Math.hypot(hand.x-autoSwing.lastHand.x,hand.y-autoSwing.lastHand.y)/
@@ -12675,9 +12684,9 @@ function startAmbience(){
  var src=ctx.createBufferSource();src.buffer=audio.noise;src.loop=true;src.playbackRate.value=.72;
  var hp=ctx.createBiquadFilter();hp.type="highpass";hp.frequency.value=650;hp.Q.value=.4;
  var lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1900;lp.Q.value=.35;
- var breeze=ctx.createGain();breeze.gain.value=.045;
+ var breeze=ctx.createGain();breeze.gain.value=.02;
  var lfo=ctx.createOscillator();lfo.type="sine";lfo.frequency.value=.06;
- var lfoGain=ctx.createGain();lfoGain.gain.value=.016;
+ var lfoGain=ctx.createGain();lfoGain.gain.value=.008;
  lfo.connect(lfoGain);lfoGain.connect(breeze.gain);
  audio.ambGain=ctx.createGain();audio.ambGain.gain.value=1;
  src.connect(hp);hp.connect(lp);lp.connect(breeze);breeze.connect(audio.ambGain);audio.ambGain.connect(audio.ambBus);
@@ -17615,7 +17624,7 @@ function renderLobby(){
      " 洞，總桿 "+t.strokes+"（"+relLabel(t.diff)+"）。"
     :"接著打第 "+rs.hole+" 洞"+(rs.strokes?"，這一洞已打 "+rs.strokes+" 桿":"")+
      "。已完成 "+t.done+" 洞，總桿 "+t.strokes+"（"+relLabel(t.diff)+"）。選洞練習不會動到這個進度。")
-  :"從第 1 洞依序打到第 18 洞，每洞記分，累計總桿。打到一半離開也沒關係，進度會留著。";
+  :"每洞記分、累計總桿，進度會留著。";
  var holesHtml=HOLES.map(function(h,i){
   var n=i+1,best=C.best[n],sc=C.scores[i];
   return '<button type="button" class="cl-hole" data-hole="'+n+'">'+
@@ -17628,12 +17637,12 @@ function renderLobby(){
  }).join("");
  lobby.innerHTML='<div class="cl-wrap">'+
   '<div class="cl-head"><div><h2><small>COURSES · 18 HOLES</small>'+COURSE_NAME+' 18 洞</h2>'+
-  "<p>逐洞打一輪記分，或選任一洞單獨練習。手機連接和揮桿觸發跟練習場共用。</p></div>"+
+  "<p>逐洞打一輪，或選一洞單獨練習。</p></div>"+
   '<div class="cl-acts">'+
    (C.active&&!C.finished?'<button type="button" class="cl-btn" id="clResume">回到第 '+C.hole+" 洞</button>":"")+
    '<button type="button" class="cl-btn" id="clBack">回選擇活動</button></div></div>'+
   '<div class="cl-grid"><div class="cl-panel">'+
-   "<h3>逐洞模式</h3><p class=\"sub\">開球 → 依落點打下一桿 → 攻果嶺 → 推桿完成，記分卡累計成績。</p>"+
+   "<h3>逐洞模式</h3><p class=\"sub\">依序打完 18 洞，記分卡累計成績。</p>"+
    '<button type="button" class="cl-mode" id="clRound">'+
    holeThumb(HOLES[Math.min(17,cont&&rs?rs.hole-1:0)],
     Math.min(18,cont&&rs?rs.hole:1),"cl-thumb cl-thumb-mode")+
@@ -17649,7 +17658,7 @@ function renderLobby(){
    (t.done||C.strokes?'<button type="button" class="cl-btn" id="clRestart">重新開始一輪（清除記分）</button>':"")+
   "</div>"+
   '<div><div class="cl-panel" style="margin-bottom:12px"><h3>選洞練習</h3>'+
-   '<p class="sub" style="margin:0">點任一洞直接開打，練開球、攻果嶺或短洞。完成後記錄該洞最佳成績，不影響逐洞記分。</p></div>'+
+   '<p class="sub" style="margin:0">點一洞直接開打，不影響逐洞記分。</p></div>'+
    '<div class="cl-holes">'+holesHtml+"</div>"+
    '<div class="cl-legend"><span><i style="background:#7dd3fc"></i>Par 3</span>'+
    '<span><i style="background:#35d07f"></i>Par 4</span>'+
@@ -21038,7 +21047,7 @@ setInterval(addReportEntry,1200);
 })();
 </script>
 <style>
-/* ===== v2026.12.17-13: four-card home, mobile single screen,
+/* ===== v2026.12.17-14: four-card home, mobile single screen,
    inner pages aligned to the activity wall, integrated scan flow ===== */
 
 /* ---------- home: left two big cards, right two stacked ---------- */
@@ -21358,7 +21367,7 @@ body.scan-flow-on[data-ux="app"][data-app="3d"] #scanFlowBar{display:flex}
 @media print{#reportSheet{box-shadow:none;border:0;border-radius:0}}
 </style>
 <script>
-/* ===== v2026.12.17-13: integrated scan flow + entry cleanup ===== */
+/* ===== v2026.12.17-14: integrated scan flow + entry cleanup ===== */
 (function(){
 "use strict";
 function $(id){return document.getElementById(id);}
@@ -21540,5 +21549,1087 @@ if(tiles&&!tiles.querySelector('[data-tpsgo="scan"]')){
 body[data-ux="app"] .scan-fold[open]{padding-top:58px}
 body[data-ux="app"] .scan-fold[open]>summary{margin-top:-50px}
 </style>
+<style>
+/* ===== 兩頁式體態評估報告（原創版面）＋全站減法整理 ===== */
+#reportSheet{padding:0}
+.rpt{font-family:"Noto Sans TC",system-ui,sans-serif;color:#241a0e}
+.rpt-page{padding:26px 30px 30px}
+.rpt-page+.rpt-page{border-top:10px solid #ead9ba}
+.rpt-band{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
+ background:linear-gradient(120deg,#332211,#1c1206 62%,#14200f);color:#fff6e6;
+ border-radius:16px;padding:16px 20px;margin-bottom:18px}
+.rpt-band h3{margin:0!important;padding:0!important;border:0!important;color:#fff8ec!important;
+ font-size:clamp(20px,2.6vw,27px);letter-spacing:.03em}
+.rpt-band .en{display:block;font-size:12px;letter-spacing:.22em;color:#e8c98f;font-weight:800;margin-top:3px}
+.rpt-band .pg{font-weight:900;color:#ffb35c;white-space:nowrap}
+.rpt-p1{display:grid;grid-template-columns:292px 1fr 1fr;gap:18px;align-items:stretch}
+.rpt-info{display:flex;flex-direction:column;gap:14px}
+.rpt-card{border:1px solid rgba(190,150,90,.45);border-radius:16px;background:rgba(255,255,255,.55);
+ padding:16px 18px}
+.rpt-card h4{margin:0 0 10px;font-size:15px;letter-spacing:.14em;color:#7a4a12}
+.rpt-kv{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;font-size:15.5px}
+.rpt-kv dt{color:#8a6b3d;font-weight:800}.rpt-kv dd{margin:0;font-weight:800;text-align:right}
+.rpt-grade{display:flex;align-items:center;gap:16px}
+.rpt-ring{width:104px;height:104px;flex:none;border-radius:50%;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;background:radial-gradient(circle at 50% 38%,#fffdf6,#f3e3c2);
+ border:5px solid #e8a33d;box-shadow:0 10px 26px rgba(190,120,30,.28)}
+.rpt-ring b{font-size:52px;line-height:1;color:#c77414;font-family:"Barlow","Noto Sans TC",sans-serif}
+.rpt-ring small{font-size:11.5px;font-weight:900;color:#8a6b3d;letter-spacing:.12em}
+.rpt-grade .big{font-size:19px;font-weight:900;line-height:1.45}
+.rpt-grade .sub{color:#6d5433;font-weight:700;font-size:14px;line-height:1.55}
+.rpt-bar{position:relative;height:22px;border-radius:7px;overflow:hidden;display:flex;margin-top:8px;
+ border:1px solid rgba(150,110,55,.4)}
+.rpt-bar i{display:block;height:100%}
+.rpt-bar .m{width:33%;background:linear-gradient(90deg,#b7dd9a,#8fce6e)}
+.rpt-bar .w{width:33%;background:linear-gradient(90deg,#ffd98a,#ffb35c)}
+.rpt-bar .d{width:34%;background:linear-gradient(90deg,#ff9a6e,#e5482e)}
+.rpt-bar i{opacity:.32}
+.rpt-bar .fill{position:absolute;left:0;top:0;bottom:0;
+ border-right:3px solid #332211}
+.rpt-barlbl{display:flex;justify-content:space-between;font-size:12.5px;font-weight:900;color:#7a5c2e;margin-top:5px}
+.rpt-scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px;text-align:center}
+.rpt-scale div{border-radius:10px;padding:7px 2px;background:rgba(214,164,90,.14);font-size:12px;font-weight:800;color:#7a5c2e}
+.rpt-scale b{display:block;font-size:19px;color:#4a3418}
+.rpt-scale div.on{background:linear-gradient(180deg,#ffb35c,#f2761b);color:#fff}
+.rpt-scale div.on b{color:#fff}
+.rpt-skel{border:1px solid rgba(190,150,90,.45);border-radius:16px;background:
+ radial-gradient(90% 60% at 50% 0%,#fffdf6,#f7ecd4);padding:14px 14px 0;display:flex;flex-direction:column}
+.rpt-skel h4{margin:0;text-align:center;font-size:21px;letter-spacing:.1em;color:#332211}
+.rpt-skel h4 small{display:block;font-size:11.5px;letter-spacing:.24em;color:#a07c42;margin-top:2px}
+.rpt-skel .fig{position:relative;flex:1}
+.rpt-skel svg{width:100%;height:auto;display:block}
+.rpt-thumb{position:absolute;right:2px;bottom:8px;width:74px;border-radius:10px;overflow:hidden;
+ border:2px solid #fff;box-shadow:0 8px 20px rgba(60,40,14,.35);background:#e9dfc9}
+.rpt-thumb img{width:100%;display:block;aspect-ratio:9/16;object-fit:cover}
+.rpt-thumb span{display:block;font-size:10.5px;font-weight:900;text-align:center;padding:3px 0;color:#5c4420;background:#fff8ec}
+.rpt-skel .foot{margin:10px -14px 0;padding:12px 16px;border-radius:0 0 15px 15px;
+ background:linear-gradient(120deg,#3a2a14,#241a0e);color:#ffe9c9;display:flex;align-items:center;gap:12px}
+.rpt-skel .foot b{font-size:34px;color:#ffb35c;line-height:1;font-family:"Barlow","Noto Sans TC",sans-serif}
+.rpt-skel .foot span{font-weight:800;font-size:14.5px;line-height:1.5}
+.rpt-imb{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rpt-group{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-top:8px}
+.rpt-group b{font-size:17px;letter-spacing:.16em;color:#7a4a12}
+.rpt-group::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,rgba(214,164,90,.7),transparent)}
+.rpt-item{display:grid;grid-template-columns:76px 1fr;gap:14px;border:1px solid rgba(190,150,90,.42);
+ border-radius:16px;background:rgba(255,255,255,.55);padding:14px 16px}
+.rpt-item .mus{text-align:center}
+.rpt-item .mus svg{width:64px;height:auto}
+.rpt-item .mus small{display:block;font-size:11px;font-weight:800;color:#8a6b3d;line-height:1.5;margin-top:2px}
+.rpt-item h5{margin:0;font-size:17px;color:#332211}
+.rpt-item h5 small{font-size:11px;letter-spacing:.14em;color:#a07c42;font-weight:800;margin-left:7px}
+.rpt-item .ang{font-size:15px;font-weight:900;color:#c2410c;margin:4px 0 2px}
+.rpt-item .ang span{color:#7a5c2e;font-weight:800;font-size:13px}
+.rpt-item p{margin:6px 0 0!important;font-size:14px;line-height:1.65;color:#4a3820}
+.rpt-item p b{color:#7a4a12}
+.rpt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rpt-chip{font-size:12.5px;font-weight:900;border-radius:999px;padding:3px 10px}
+.rpt-chip.tight{background:rgba(229,72,46,.14);color:#b3351c;border:1px solid rgba(229,72,46,.4)}
+.rpt-chip.weak{background:rgba(58,96,134,.13);color:#2e4f6e;border:1px solid rgba(58,96,134,.4)}
+.rpt-tpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rpt-tpi .row{border:1px solid rgba(190,150,90,.4);border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.5)}
+.rpt-tpi .row b{font-size:15.5px}
+.rpt-tpi .row .meta{float:right;font-weight:900;font-size:13.5px}
+.rpt-tpi .row p{margin:6px 0 0!important;font-size:13.5px;line-height:1.6;color:#5c4420}
+.rpt .pass{color:#15803d}.rpt .limited{color:#c2410c}.rpt .none{color:#a08a64}
+.rpt-rx{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rpt-rx .rpt-card p,.rpt-rx .rpt-card li{font-size:14.5px;line-height:1.7;color:#4a3820}
+.rpt-rx ul{margin:0!important;padding-left:20px}
+.rpt-note{margin:18px 0 0;background:rgba(255,190,110,.18);border:1px solid rgba(214,164,90,.6);
+ border-radius:14px;padding:13px 16px;color:#4a3418;line-height:1.75;font-size:14px}
+.rpt-demo{margin:0 0 14px}
+@media(max-width:1080px){.rpt-p1{grid-template-columns:1fr 1fr}.rpt-info{grid-column:1/-1;
+ flex-direction:row;flex-wrap:wrap}.rpt-info>.rpt-card{flex:1 1 280px}}
+@media(max-width:680px){.rpt-page{padding:18px 14px 22px}.rpt-p1{grid-template-columns:1fr}
+ .rpt-imb,.rpt-tpi,.rpt-rx{grid-template-columns:1fr}.rpt-item{grid-template-columns:64px 1fr;padding:12px}
+ .rpt-ring{width:88px;height:88px}.rpt-ring b{font-size:44px}}
+@media print{.rpt-page{break-inside:avoid}}
+#reportOut{scroll-margin-top:104px}
+@media(max-width:680px){#scanHero{padding:12px 14px!important}
+ #scanHero p{display:none}#scanHero h2{font-size:20px!important;margin:2px 0 0!important}}
+/* 全站減法：桌機主畫面收起 PIN 加入條與診斷，手機維持完整 */
+@media(min-width:900px){
+ #actHome #actJoinBar.join-collapsed{padding:6px 8px;background:transparent;border-color:transparent;box-shadow:none}
+ #actHome #actJoinBar.join-collapsed>*:not(.join-toggle){display:none!important}
+ #actHome .join-toggle{border:1px solid rgba(255,196,110,.4);background:rgba(20,14,6,.55);
+  color:#e8d5b5;border-radius:999px;padding:7px 15px;font-weight:800;font-size:13.5px;cursor:pointer}
+ #actHome .join-toggle:hover{border-color:rgba(255,196,110,.85);color:#fff0d2}
+}
+@media(max-width:899px){#actHome .join-toggle{display:none}}
+</style>
+<script>
+/* ===== 兩頁式體態評估報告（全中文・原創版面） =====
+   角度由正面／側面擷取骨架計算，全部標示為估計；
+   未擷取的面不編造數字。評級百分位為本工具估計，非母體常模。 */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc(x){return String(x==null?"":x).replace(/[&<>"]/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function f1(v){return v==null||!isFinite(v)?"—":Number(v).toFixed(1);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function mid(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2};}
+function tilt(a,b){var t=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+ while(t>90)t-=180;while(t<-90)t+=180;return t;}
+function angAt(a,b,c){var v1={x:a.x-b.x,y:a.y-b.y},v2={x:c.x-b.x,y:c.y-b.y};
+ var d=(v1.x*v2.x+v1.y*v2.y)/((Math.hypot(v1.x,v1.y)*Math.hypot(v2.x,v2.y))||1);
+ return Math.acos(clamp(d,-1,1))*180/Math.PI;}
+
+/* 綜合評級：以「不平衡指數」0–100 分級，越低越好 */
+function gradeOf(score){
+ if(score==null)return{g:"—",index:null,rank:null,label:"資料不足"};
+ var idx=clamp(Math.round(100-score),0,100);
+ var g=idx<=10?"S":idx<=20?"A":idx<=35?"B":idx<=50?"C":"D";
+ var label={S:"優秀",A:"良好",B:"普通",C:"需留意",D:"需改善"}[g];
+ return{g:g,index:idx,rank:Math.max(1,idx),label:label};
+}
+function sevPct(angle,danger){
+ if(angle==null)return null;
+ return clamp(Math.round(Math.abs(angle)/danger*100),0,100);
+}
+function sevWord(p){return p==null?"未擷取":p<33?"維持":p<66?"留意":"警戒";}
+function sevColor(p){return p==null?"#a08a64":p<33?"#4c9a3f":p<66?"#d97706":"#dc2626";}
+
+/* ---------- 不平衡項目：由擷取骨架計算（估計） ---------- */
+function postureItems(cs){
+ var F=cs.front&&cs.front.landmarks,S=cs.side&&cs.side.landmarks,items=[];
+ function add(o){o.sev=sevPct(o.angle,o.danger);items.push(o);}
+ /* 正面 */
+ var shT=F?tilt(F[11],F[12]):null;
+ add({group:"頭頸與肩",view:"front",region:"neck",name:"肩線傾斜",en:"SHOULDER TILT",
+  angle:shT==null?null:Math.abs(shT),danger:8,std:"標準 0°（±2° 內佳）",
+  dir:shT==null?"":Math.abs(shT)<1?"左右大致水平":F[11].y<F[12].y?"左肩較高":"右肩較高",
+  cause:"慣用側負重、長時間單側靠坐，或肩胛周邊肌力不對稱。",
+  fix:"弱側斜方肌與前鋸肌訓練；背包改雙肩、坐姿重心置中。",
+  tight:["高側上斜方肌","高側提肩胛肌"],weak:["低側前鋸肌","低側下斜方肌"],
+  swing:"肩線不平會讓準備姿勢與上桿平面左右不一致，擊球點容易漂移。"});
+ var hdT=F?tilt(F[7],F[8]):null;
+ add({group:"頭頸與肩",view:"front",region:"neck",name:"頭部傾斜",en:"HEAD TILT",
+  angle:hdT==null?null:Math.abs(hdT),danger:8,std:"標準 0°（±2° 內佳）",
+  dir:hdT==null?"":Math.abs(hdT)<1?"大致水平":F[7].y<F[8].y?"頭向右傾":"頭向左傾",
+  cause:"頸部側邊肌肉緊繃、長時間低頭看手機，或視力代償。",
+  fix:"頸部側邊溫和伸展、收下巴練習，螢幕抬到視線高度。",
+  tight:["傾斜側頸部肌群"],weak:["對側深層頸屈肌"],
+  swing:"頭部歪斜會牽動肩線與脊柱軸心，轉體時容易失去姿勢。"});
+ /* 側面：頭前傾 */
+ var headF=null,trunkF=null,pelvShift=null,kneeFlex=null,pelvAnt=null;
+ if(S){
+  var ear=mid(S[7],S[8]),sh=mid(S[11],S[12]),hip=mid(S[23],S[24]),
+      ank=mid(S[27],S[28]),s=(S[0].x>=sh.x)?1:-1;
+  headF=Math.atan2(s*(ear.x-sh.x),Math.max(.01,sh.y-ear.y))*180/Math.PI;
+  trunkF=Math.atan2(s*(sh.x-hip.x),Math.max(.01,hip.y-sh.y))*180/Math.PI;
+  pelvShift=Math.atan2(s*(hip.x-ank.x),Math.max(.01,ank.y-hip.y))*180/Math.PI;
+  kneeFlex=180-(angAt(S[23],S[25],S[27])+angAt(S[24],S[26],S[28]))/2;
+  pelvAnt=180-(angAt(S[11],S[23],S[25])+angAt(S[12],S[24],S[26]))/2;
+ }
+ add({group:"頭頸與肩",view:"side",region:"neck",name:"頭前傾",en:"FORWARD HEAD",
+  angle:headF,danger:14,std:"標準 0°（耳在肩正上方）",
+  dir:headF==null?"":headF>2?"頭部往前移":headF<-2?"頭部往後移":"耳肩大致對齊",
+  cause:"長時間低頭、螢幕太低，頸後肌群被迫持續出力。",
+  fix:"收下巴、胸椎伸展、螢幕與書本抬高到視線附近。",
+  tight:["頸後伸肌","胸大肌"],weak:["深層頸屈肌","菱形肌"],
+  swing:"頭前傾常伴隨圓背站姿（C 姿勢），上桿轉肩受限、容易起身。"});
+ add({group:"脊柱",view:"side",region:"spine",name:"胸椎與軀幹前傾",en:"THORACIC / TRUNK LEAN",
+  angle:trunkF,danger:16,std:"標準 0°（肩在骨盆正上方；以肩—骨盆連線估計上背傾斜，非胸椎曲度直接量測）",
+  dir:trunkF==null?"":trunkF>2?"上半身往前傾":trunkF<-2?"上半身往後仰":"肩髖大致對齊",
+  cause:"髖屈肌緊繃、背部肌力不足，或久坐圓背習慣。",
+  fix:"髖部鉸鏈練習、背部肌力與胸椎活動度訓練。",
+  tight:["髖屈肌","胸大肌"],weak:["臀大肌","上背伸肌"],
+  swing:"軀幹過度前傾會讓脊柱角度在揮桿中跑掉，擊球一致性下降。"});
+ add({group:"脊柱",view:"side",region:"spine",name:"骨盆前傾傾向",en:"PELVIC TILT",
+  angle:pelvAnt,danger:26,std:"傾向估計（非骨盆直接量測）",
+  dir:pelvAnt==null?"":pelvAnt>14?"骨盆偏前傾":pelvAnt<6?"骨盆偏後傾":"骨盆大致中立",
+  cause:"久坐使髖屈肌縮短、臀肌與腹肌出力不足。",
+  fix:"髖屈肌伸展、臀橋與死蟲式，先學會骨盆前後傾控制。",
+  tight:["髖屈肌","下背伸肌"],weak:["臀大肌","腹直肌"],
+  swing:"骨盆前傾過度是 S 姿勢（腰過度前凸），下桿容易骨盆往球衝。"});
+ /* 正面骨盆 */
+ var pelT=F?tilt(F[23],F[24]):null;
+ add({group:"骨盆",view:"front",region:"pelvis",name:"骨盆傾斜",en:"PELVIC OBLIQUITY",
+  angle:pelT==null?null:Math.abs(pelT),danger:8,std:"標準 0°（±2° 內佳）",
+  dir:pelT==null?"":Math.abs(pelT)<1?"左右大致水平":F[23].y<F[24].y?"左側骨盆較高":"右側骨盆較高",
+  cause:"翹腳、單腳站重心偏一邊，或臀中肌左右不對稱。",
+  fix:"臀中肌與核心抗側傾訓練（側棒式、單腳站），避免翹腳。",
+  tight:["高側腰方肌","高側髖內收肌"],weak:["高側臀中肌","對側腹斜肌"],
+  swing:"骨盆不平會讓重心轉移左右不對稱，下桿容易橫移（slide）。"});
+ var pelR=null;
+ if(F){var dz=(F[24].z||0)-(F[23].z||0),dx=Math.abs(F[24].x-F[23].x)||.01;
+  pelR=Math.atan2(dz,dx)*180/Math.PI;}
+ add({group:"骨盆",view:"front",region:"pelvis",name:"骨盆旋轉",en:"PELVIC ROTATION",
+  angle:pelR==null?null:Math.abs(pelR),danger:12,std:"標準 0°（左右對稱，估計）",
+  dir:pelR==null?"":Math.abs(pelR)<2?"大致對稱":pelR>0?"左側骨盆較前":"右側骨盆較前",
+  cause:"長期單側站姿、慣用腳在前，或髖內外旋活動度不對稱。",
+  fix:"90/90 髖內外旋、站姿骨盆旋轉分離練習。",
+  tight:["前側髖屈肌"],weak:["後側臀肌"],
+  swing:"骨盆預先旋轉會讓上桿與下桿的轉動空間左右不一致。"});
+ add({group:"骨盆",view:"side",region:"pelvis",name:"骨盆前移",en:"ANTERIOR PELVIC SHIFT",
+  angle:pelvShift,danger:13,std:"標準 0°（骨盆在腳踝正上方）",
+  dir:pelvShift==null?"":pelvShift>2?"骨盆往前移":pelvShift<-2?"骨盆往後移":"骨盆大致對齊腳踝",
+  cause:"久站重心前壓、臀肌無力，或腹部重量負擔較大。",
+  fix:"臀肌啟動、站姿重心回到腳掌中央、核心抗伸展訓練。",
+  tight:["髖屈肌","小腿肌群"],weak:["臀大肌","腹肌"],
+  swing:"骨盆前移會讓下桿重心提早衝向球，擊球點與方向不穩。"});
+ /* 下肢膝排列（正面） */
+ [["左膝排列","LEFT KNEE",23,25,27,-1],["右膝排列","RIGHT KNEE",24,26,28,1]]
+ .forEach(function(cfg){
+  var deg=null,dir="";
+  if(F){var hip=F[cfg[2]],knee=F[cfg[3]],ank=F[cfg[4]];
+   var off=knee.x-(hip.x+ank.x)/2;
+   deg=Math.atan2(off,Math.max(.01,ank.y-hip.y))*180/Math.PI;
+   var inward=deg*cfg[5]>0;
+   dir=Math.abs(deg)<1.5?"膝蓋大致對齊髖踝連線":
+     inward?"膝蓋往內夾傾向":"膝蓋往外翻傾向";}
+  add({group:"下肢",view:"front",region:"leg",name:cfg[0],en:cfg[1],
+   angle:deg==null?null:Math.abs(deg),danger:10,std:"標準 0°（膝在髖踝連線上）",
+   dir:dir,cause:"臀中肌出力不足、足弓塌陷，或深蹲膝蓋內夾習慣。",
+   fix:"臀中肌啟動、深蹲膝蓋對齊腳尖方向、單腳控制練習。",
+   tight:["髖內收肌","闊筋膜張肌"],weak:["臀中肌","股四頭內側"],
+   swing:"膝蓋內夾會讓下肢旋轉與重心轉移不順，收桿平衡變差。"});
+ });
+ add({group:"下肢",view:"side",region:"leg",name:"膝屈曲",en:"KNEE FLEXION",
+  angle:kneeFlex,danger:20,std:"標準 0°（站直不鎖死）",
+  dir:kneeFlex==null?"":kneeFlex>4?"站立時膝蓋微彎":kneeFlex<-2?"膝蓋過伸傾向":"膝蓋大致伸直",
+  cause:"久坐使腿後側緊繃，或站立習慣把膝蓋鎖死往後頂。",
+  fix:"腿後側伸展、站立膝蓋保持微彎、股四頭與膕繩肌平衡訓練。",
+  tight:["腿後側肌群","小腿肌群"],weak:["股四頭肌","臀大肌"],
+  swing:"膝蓋過彎或鎖死都會影響下肢穩定與地面反作用力傳遞。"});
+ return items;
+}
+var R=window.__rpt=window.__rpt||{};
+R.gradeOf=gradeOf;R.postureItems=postureItems;R.sevWord=sevWord;R.sevColor=sevColor;R.f1=f1;
+})();
+</script>
+<script>
+(function(){
+"use strict";
+function esc(x){return String(x==null?"":x).replace(/[&<>"]/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+var R=window.__rpt=window.__rpt||{};
+R.esc=esc;
+var BONE="#b9a888",BONE2="#8f7c58",RED="#dc2626",INK="#332211";
+function lbl(x,y,txt,anchor,color){
+ return '<text x="'+x+'" y="'+y+'" font-size="16" font-weight="900" fill="'+
+  (color||RED)+'" text-anchor="'+(anchor||"start")+
+  '" font-family="Noto Sans TC,sans-serif">'+esc(txt)+'</text>';
+}
+function arrow(x1,y1,x2,y2){
+ var a=Math.atan2(y2-y1,x2-x1),s=9;
+ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+RED+
+  '" stroke-width="3.4" stroke-linecap="round"/>'+
+  '<path d="M'+x2+' '+y2+' L'+(x2-s*Math.cos(a-.45))+' '+(y2-s*Math.sin(a-.45))+
+  ' L'+(x2-s*Math.cos(a+.45))+' '+(y2-s*Math.sin(a+.45))+' Z" fill="'+RED+'"/>';
+}
+function dot(x,y){return '<circle cx="'+x+'" cy="'+y+'" r="6" fill="#fff" stroke="#1e3a5f" stroke-width="3.4"/>';}
+function bone(x1,y1,x2,y2,w){
+ return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+BONE+
+  '" stroke-width="'+(w||11)+'" stroke-linecap="round"/>';
+}
+/* 正面骨骼示意圖（原創線稿）：紅線為量測線，傾斜依實際角度旋轉 */
+R.skelFront=function(items){
+ var sh=itemByName(items,"肩線傾斜"),pel=itemByName(items,"骨盆傾斜"),
+     rot=itemByName(items,"骨盆旋轉"),kl=itemByName(items,"左膝排列"),
+     kr=itemByName(items,"右膝排列");
+ var shA=sh&&sh.angle!=null?clampA(sh.angle)*((sh.dir||"").indexOf("左肩")>=0?1:-1):0;
+ var pelA=pel&&pel.angle!=null?clampA(pel.angle)*((pel.dir||"").indexOf("左側")>=0?1:-1):0;
+ var s="";
+ s+='<line x1="160" y1="8" x2="160" y2="548" stroke="#9b8a68" stroke-width="2" stroke-dasharray="7 7"/>';
+ /* 頭顱 */
+ s+='<ellipse cx="160" cy="58" rx="33" ry="41" fill="#efe6d2" stroke="'+BONE2+'" stroke-width="3"/>';
+ s+='<path d="M141 92 Q160 106 179 92 L174 108 Q160 116 146 108 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.6"/>';
+ s+='<circle cx="148" cy="56" r="6.5" fill="#b3a07c" opacity="0"/>';
+ s+='<circle cx="148" cy="56" r="6" fill="#b3a07c"/><circle cx="172" cy="56" r="6" fill="#b3a07c"/>';
+ s+='<path d="M160 62 L155 76 L165 76 Z" fill="#b3a07c"/>';
+ /* 脊柱 */
+ for(var i=0;i<9;i++)s+='<rect x="152" y="'+(116+i*17)+'" width="16" height="11" rx="4" fill="#e0d0ab" stroke="'+BONE2+'" stroke-width="1.6"/>';
+ /* 肋骨 */
+ for(var r=0;r<5;r++){var y=132+r*19,w=52+r*7;
+  s+='<path d="M160 '+y+' Q'+(160-w)+' '+(y+4)+' '+(160-w+8)+' '+(y+26)+
+   '" fill="none" stroke="'+BONE+'" stroke-width="6" stroke-linecap="round"/>';
+  s+='<path d="M160 '+y+' Q'+(160+w)+' '+(y+4)+' '+(160+w-8)+' '+(y+26)+
+   '" fill="none" stroke="'+BONE+'" stroke-width="6" stroke-linecap="round"/>';}
+ /* 鎖骨與手臂 */
+ s+=bone(160,126,100,134,8)+bone(160,126,220,134,8);
+ s+=bone(100,134,84,222,12)+bone(220,134,236,222,12);
+ s+=bone(84,222,90,306,10)+bone(236,222,230,306,10);
+ s+='<ellipse cx="91" cy="320" rx="9" ry="16" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ s+='<ellipse cx="229" cy="320" rx="9" ry="16" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ /* 骨盆 */
+ s+='<path d="M112 258 Q160 238 208 258 Q214 292 188 306 Q160 316 132 306 Q106 292 112 258 Z" fill="#e9dcbc" stroke="'+BONE2+'" stroke-width="3"/>';
+ s+='<circle cx="126" cy="296" r="13" fill="#d9c69a" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ s+='<circle cx="194" cy="296" r="13" fill="#d9c69a" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ /* 腿 */
+ s+=bone(126,300,118,408,14)+bone(194,300,202,408,14);
+ s+=bone(118,408,114,518,11)+bone(202,408,206,518,11);
+ s+='<path d="M100 530 L132 530 L132 540 L98 540 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ s+='<path d="M192 530 L224 530 L226 540 L190 540 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ /* 量測紅線 */
+ s+='<g transform="rotate('+(-shA)+' 160 134)"><line x1="100" y1="134" x2="220" y2="134" stroke="'+RED+'" stroke-width="4"/>'+dot(100,134)+dot(220,134)+'</g>';
+ s+='<line x1="66" y1="134" x2="254" y2="134" stroke="#9b8a68" stroke-width="1.8" stroke-dasharray="6 6"/>';
+ s+='<g transform="rotate('+(-pelA)+' 160 282)"><line x1="120" y1="282" x2="200" y2="282" stroke="'+RED+'" stroke-width="4"/>'+dot(120,282)+dot(200,282)+'</g>';
+ s+='<line x1="84" y1="282" x2="236" y2="282" stroke="#9b8a68" stroke-width="1.8" stroke-dasharray="6 6"/>';
+ s+='<path d="M104 330 A64 30 0 0 0 216 330" fill="none" stroke="'+RED+'" stroke-width="4" marker-end="none"/>';
+ s+=arrow(216,330,232,318);
+ s+='<polyline points="194,300 202,408 206,518" fill="none" stroke="'+RED+'" stroke-width="4"/>'+dot(202,408)+dot(206,518);
+ s+='<polyline points="126,300 118,408 114,518" fill="none" stroke="'+RED+'" stroke-width="4"/>'+dot(118,408)+dot(114,518);
+ /* 角度標籤 */
+ s+=arrow(258,150,258,128)+lbl(266,146,angT(sh),"start");
+ s+=arrow(62,300,62,278)+lbl(54,296,angT(pel),"end");
+ s+=lbl(240,352,angT(rot),"start");
+ s+=arrow(238,408,256,408)+lbl(262,414,angT(kl),"start");
+ s+=arrow(82,408,64,408)+lbl(58,414,angT(kr),"end");
+ return '<svg viewBox="0 0 320 556" role="img" aria-label="正面骨骼分析示意圖">'+s+'</svg>';
+};
+/* 側面骨骼示意圖（原創線稿，面向左） */
+R.skelSide=function(items){
+ var head=itemByName(items,"頭前傾"),trunk=itemByName(items,"胸椎與軀幹前傾"),
+     shift=itemByName(items,"骨盆前移"),knee=itemByName(items,"膝屈曲");
+ var s="";
+ s+='<line x1="196" y1="8" x2="196" y2="548" stroke="#9b8a68" stroke-width="2" stroke-dasharray="7 7"/>';
+ /* 頭顱側面 */
+ s+='<path d="M128 96 Q104 84 104 52 Q104 16 140 12 Q176 16 178 50 Q178 74 164 88 L162 104 Q144 112 128 96 Z" fill="#efe6d2" stroke="'+BONE2+'" stroke-width="3"/>';
+ s+='<path d="M104 58 L92 70 L106 74 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ s+='<circle cx="122" cy="52" r="6" fill="#b3a07c"/>';
+ s+='<path d="M112 88 L134 88 L132 100 L114 100 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.2"/>';
+ /* 脊柱曲線 */
+ s+='<path d="M152 104 Q166 150 158 196 Q150 240 158 282" fill="none" stroke="'+BONE+'" stroke-width="13" stroke-linecap="round"/>';
+ for(var i=0;i<8;i++)s+='<circle cx="'+(156+Math.sin(i/7*Math.PI)*7)+'" cy="'+(116+i*23)+'" r="6.5" fill="#e0d0ab" stroke="'+BONE2+'" stroke-width="1.6"/>';
+ /* 肋骨（向前） */
+ for(var r=0;r<5;r++){var y=134+r*19;
+  s+='<path d="M158 '+y+' Q112 '+(y+6)+' 108 '+(y+28)+'" fill="none" stroke="'+BONE+'" stroke-width="6" stroke-linecap="round"/>';}
+ /* 手臂 */
+ s+=bone(150,138,142,224,12)+bone(142,224,148,306,10);
+ s+='<ellipse cx="149" cy="320" rx="9" ry="16" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ /* 骨盆側面 */
+ s+='<path d="M128 262 Q164 248 180 272 Q182 300 158 312 Q132 312 124 290 Q122 272 128 262 Z" fill="#e9dcbc" stroke="'+BONE2+'" stroke-width="3"/>';
+ /* 腿（近側實、遠側淡） */
+ s+='<g opacity=".45">'+bone(162,306,176,410,12)+bone(176,410,172,518,10)+'</g>';
+ s+=bone(148,306,160,410,14)+bone(160,410,152,518,11);
+ s+='<path d="M118 530 L162 530 L164 540 L116 540 Z" fill="#e6d9bd" stroke="'+BONE2+'" stroke-width="2.4"/>';
+ /* 量測紅線：耳→肩→骨盆→膝→踝 */
+ s+='<polyline points="140,58 150,138 152,284 160,410 152,518" fill="none" stroke="'+RED+'" stroke-width="4"/>';
+ s+=dot(140,58)+dot(150,138)+dot(152,284)+dot(160,410)+dot(152,518);
+ s+=arrow(216,58,238,58)+lbl(244,64,angT(head),"start");
+ s+=arrow(216,150,238,150)+lbl(244,156,angT(trunk),"start");
+ s+=arrow(120,352,98,352)+lbl(92,358,angT(shift),"end");
+ s+=arrow(120,448,98,448)+lbl(92,454,angT(knee),"end");
+ return '<svg viewBox="0 0 320 556" role="img" aria-label="側面骨骼分析示意圖">'+s+'</svg>';
+};
+function itemByName(items,name){return items.filter(function(x){return x.name===name;})[0];}
+function clampA(v){return Math.max(-14,Math.min(14,v));}
+function angT(it){return it&&it.angle!=null?Number(Math.abs(it.angle)).toFixed(0)+"°":"—";}
+/* 肌肉示意小圖：紅＝緊繃、藍＝無力（示意位置） */
+R.muscle=function(region){
+ var zones={
+  neck:'<ellipse cx="32" cy="20" rx="13" ry="15" fill="#e8dcc0"/><path d="M20 34 Q32 28 44 34 L48 62 L16 62 Z" fill="#e8dcc0"/><ellipse cx="24" cy="44" rx="7" ry="12" fill="#dc2626" opacity=".75"/><ellipse cx="41" cy="50" rx="6" ry="10" fill="#3a6086" opacity=".8"/>',
+  spine:'<path d="M22 8 Q40 30 26 54 Q38 74 30 96 L44 96 Q50 70 40 52 Q52 28 38 8 Z" fill="#e8dcc0"/><ellipse cx="30" cy="34" rx="7" ry="14" fill="#dc2626" opacity=".75"/><ellipse cx="40" cy="72" rx="7" ry="13" fill="#3a6086" opacity=".8"/>',
+  pelvis:'<path d="M12 30 Q32 16 52 30 Q56 56 40 66 Q32 70 24 66 Q8 56 12 30 Z" fill="#e8dcc0"/><ellipse cx="20" cy="42" rx="8" ry="12" fill="#dc2626" opacity=".75"/><ellipse cx="45" cy="48" rx="8" ry="12" fill="#3a6086" opacity=".8"/><path d="M24 66 L22 96 M40 66 L42 96" stroke="#d9c69a" stroke-width="9" stroke-linecap="round"/>',
+  leg:'<path d="M24 6 L40 6 L38 46 L40 92 L28 92 L27 48 Z" fill="#e8dcc0"/><ellipse cx="27" cy="28" rx="6" ry="15" fill="#dc2626" opacity=".75"/><ellipse cx="38" cy="66" rx="6" ry="14" fill="#3a6086" opacity=".8"/>'};
+ return '<svg viewBox="0 0 64 104" role="img" aria-label="肌肉緊繃與無力示意">'+
+  (zones[region]||zones.spine)+'</svg>';
+};
+R.sevBar=function(p){
+ if(p==null)return '<div class="rpt-bar"><i class="m"></i><i class="w"></i><i class="d"></i></div>'+
+  '<div class="rpt-barlbl"><span>維持</span><span>未擷取</span><span>警戒</span></div>';
+ return '<div class="rpt-bar"><i class="m"></i><i class="w"></i><i class="d"></i>'+
+  '<span class="fill" style="width:'+p+'%;background:'+(p<33?'#6db85a':p<66?'#f59e0b':'#dc2626')+'"></span></div>'+
+  '<div class="rpt-barlbl"><span>維持</span><span>留意</span><span>'+p+'% · '+
+  (p<33?"維持":p<66?"留意":"警戒")+'</span></div>';
+};
+R.radarSvg=function(labels,vals){
+ var cx=170,cy=160,Rr=104,n=labels.length,s="";
+ function pt(i,r){var a=-Math.PI/2+i*2*Math.PI/n;
+  return[cx+Math.cos(a)*r,cy+Math.sin(a)*r];}
+ [.25,.5,.75,1].forEach(function(f){
+  s+='<polygon points="'+labels.map(function(_,i){
+   var p=pt(i,Rr*f);return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ")+
+   '" fill="none" stroke="#d8c49c" stroke-width="1.4"/>';});
+ labels.forEach(function(l,i){var p=pt(i,Rr+26);
+  s+='<text x="'+p[0]+'" y="'+(p[1]+5)+'" font-size="14.5" font-weight="900" '+
+   'fill="#5c4420" text-anchor="middle" font-family="Noto Sans TC,sans-serif">'+esc(l)+'</text>';});
+ s+='<polygon points="'+vals.map(function(v,i){
+   var p=pt(i,Rr*Math.max(0,Math.min(1,(v||0)/100)));
+   return p[0].toFixed(1)+","+p[1].toFixed(1);}).join(" ")+
+  '" fill="rgba(242,118,27,.22)" stroke="#d97706" stroke-width="3"/>';
+ vals.forEach(function(v,i){var p=pt(i,Rr*Math.max(0,Math.min(1,(v||0)/100)));
+  s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4.6" fill="#b45309"/>'+
+   '<text x="'+p[0]+'" y="'+(p[1]-10)+'" font-size="14" font-weight="900" fill="#7a4a12" '+
+   'text-anchor="middle" font-family="Noto Sans TC,sans-serif">'+Math.round(v||0)+'</text>';});
+ return '<svg viewBox="0 0 340 330" style="width:min(340px,100%);display:block;margin:0 auto" '+
+  'role="img" aria-label="能力雷達圖">'+s+'</svg>';
+};
+})();
+</script>
+<script>
+(function(){
+"use strict";
+var R=window.__rpt,esc=R.esc,f1=R.f1;
+function $(id){return document.getElementById(id);}
+
+/* 個人資訊欄位（選填） */
+(function addFields(){
+ var name=$("reportName");if(!name||$("rptSex"))return;
+ var grid=name.closest(".grid")||name.parentNode;
+ grid.insertAdjacentHTML("beforeend",
+  '<label class="f">性別<select id="rptSex"><option value="">未填</option>'+
+  '<option>男</option><option>女</option><option>其他</option></select></label>'+
+  '<label class="f">身高（公分）<input id="rptHeight" type="number" min="80" max="230" placeholder="例如：172"></label>'+
+  '<label class="f">出生年<input id="rptBirth" type="number" min="1920" max="2030" placeholder="例如：1990"></label>'+
+  '<label class="f">評估地點<input id="rptPlace" type="text" placeholder="例如：練習場"></label>');
+ var intro=grid.previousElementSibling;
+ if(intro&&intro.tagName==="P")intro.textContent=
+  "兩頁式專業報告：第一頁綜合評級與正面／側面骨骼角度圖，第二頁身體不平衡清單、"+
+  "TPI 篩檢、揮桿連結與訓練處方。可下載 PDF 或圖片。角度由擷取骨架計算，標示為估計。";
+})();
+
+function demoCapture(){
+ var front=synthLandmarks({shRot:2,hipRot:1,handX:0.5,handY:0.58,lean:0.012,
+  shTilt:0.02,pelvisTilt:0.009,headTilt:0.004,kneeBend:0.005});
+ front[25].x+=0.012;front[26].x-=0.012;
+ var side=synthLandmarks({shRot:82,hipRot:80,handX:0.52,handY:0.58,
+  lean:0.03,kneeBend:0.01});
+ side[11].x=0.52;side[12].x=0.55;side[23].x=0.50;side[24].x=0.53;
+ side[27].x=0.48;side[28].x=0.54;side[7].x+=0.004;side[8].x+=0.004;
+ side[25].x+=0.018;side[26].x+=0.018;
+ function frames(lm){var f=[];for(var i=0;i<8;i++)
+  f.push({t:i/10,landmarks:lm,world:null,metrics:computeMetrics(lm,null)});return f;}
+ var fs=analyzeScan(frames(front),"front"),ss=analyzeScan(frames(side),"side");
+ return{front:fs,side:ss,frontQuality:92,sideQuality:90,
+  frontImg:window.__capSnapshot(fs.landmarks,"front",true),
+  sideImg:window.__capSnapshot(ss.landmarks,"side",true)};
+}
+function groupScore(keys){
+ var vals=keys.map(function(k){return state.tpi[k];}).filter(Boolean);
+ if(!vals.length)return null;
+ return Math.round(100*vals.filter(function(r){return r.result==="pass";}).length/vals.length);
+}
+function scaleHtml(on){
+ return '<div class="rpt-scale">'+[["S","0–10"],["A","11–20"],["B","21–35"],
+  ["C","36–50"],["D","51–100"]].map(function(x){
+  return '<div class="'+(x[0]===on?"on":"")+'"><b>'+x[0]+"</b>指數 "+x[1]+"</div>";}).join("")+"</div>";
+}
+function skelPanel(title,en,svg,img,cap,score,quality){
+ var gr=R.gradeOf(score);
+ return '<section class="rpt-skel"><h4>'+title+"<small>"+en+"</small></h4>"+
+  '<div class="fig">'+svg+
+  '<div class="rpt-thumb">'+(img?'<img alt="'+cap+'擷取影像縮圖" src="'+img+'">':
+   '<span style="padding:26px 4px">尚未擷取</span>')+
+  "<span>"+cap+"擷取影像</span></div></div>"+
+  '<div class="foot"><b>'+gr.g+"</b><span>"+title+"評級 "+gr.label+
+  (gr.rank?"<br>不平衡指數第 "+gr.rank+"／100（估計）":"<br>完成擷取後顯示評級")+
+  (quality!=null?" · 擷取品質 "+quality:"")+"</span></div></section>";
+}
+function buildReport(demo){
+ var cs;
+ if(demo){buildTpiReport(true);cs=demoCapture();}
+ else{
+  var keys0=Object.keys(state.tpi||{});
+  if(keys0.length<4){
+   $("reportOut").innerHTML='<div class="note warn">先完成至少 4 項身體篩檢'+
+    '（或按「示範報告預覽」看版面），再產生完整報告。</div>';
+   return null;
+  }
+  cs=state.captureScan||{};
+ }
+ var tpiKeys=Object.keys(state.tpi||{});
+ var pass=tpiKeys.filter(function(k){return state.tpi[k].result==="pass";}).length;
+ var posture=(cs.front||cs.side)?Math.round(
+  ((cs.front?cs.front.score:0)+(cs.side?cs.side.score:0))/
+  ((cs.front?1:0)+(cs.side?1:0))):null;
+ var tpiScore=tpiKeys.length?Math.round(100*pass/tpiKeys.length):null;
+ var overall=(posture!=null&&tpiScore!=null)?Math.round(posture*0.4+tpiScore*0.6)
+  :(tpiScore!=null?tpiScore:posture);
+ var items=R.postureItems(cs);
+ var symRows=[],symVals=[];
+ TPI_ITEMS.filter(function(x){return x.side;}).forEach(function(item){
+  var l=state.tpi[item.key+":left"],r=state.tpi[item.key+":right"];
+  if(l&&r){var same=l.result===r.result;symVals.push(same?100:45);
+   symRows.push({name:item.name,left:l.result,right:r.result,same:same});}
+ });
+ var symScore=symVals.length?Math.round(
+  symVals.reduce(function(a,b){return a+b;},0)/symVals.length):null;
+ var radarLabels=["姿勢對齊","骨盆與髖","軀幹旋轉","肩頸上肢","下肢活動","左右對稱"];
+ var radar=[posture||0,
+  groupScore(["pelvicTilt","pelvicRot","gluteBridge","lowerRot"])||0,
+  groupScore(["trunkRot","seatedTrunk","toeTouch","overheadSquat"])||0,
+  groupScore(["shoulder9090","latLength","neckRot","wristHinge"])||0,
+  groupScore(["singleLeg","ankleMob","overheadSquat"])||0,
+  symScore||0];
+ var name=($("reportName")&&$("reportName").value.trim())||(demo?"示範選手":"選手");
+ var info={name:name,
+  sex:($("rptSex")&&$("rptSex").value)||"未填",
+  height:($("rptHeight")&&$("rptHeight").value)?$("rptHeight").value+" 公分":"未填",
+  birth:($("rptBirth")&&$("rptBirth").value)||"未填",
+  place:($("rptPlace")&&$("rptPlace").value.trim())||"未填",
+  date:new Date().toLocaleDateString("zh-TW",{year:"numeric",month:"long",day:"numeric"})};
+ var gr=R.gradeOf(overall);
+ var prev=state.tpiHistory&&state.tpiHistory.length?
+  state.tpiHistory[state.tpiHistory.length-1]:null;
+ var compare=prev?"上次（"+String(prev.at).slice(0,10)+"）通過 "+prev.pass+"／"+prev.total+
+   "，這次通過 "+pass+"／"+tpiKeys.length+"，"+
+   (pass>prev.pass?"有進步，維持訓練。":pass<prev.pass?"退步，檢查訓練量與休息。":"持平，持續訓練後重測。")
+  :"這是第一次完整評估，下次重測會自動與這次比較（歷史保存在本次開啟期間）。";
+ var limited=tpiKeys.filter(function(k){return state.tpi[k].result==="limited";})
+  .map(function(k){var item=TPI_ITEMS.filter(function(x){
+    return x.key===k.split(":")[0];})[0];
+   return{item:item,side:k.indexOf(":left")>=0?"（左側）":
+    k.indexOf(":right")>=0?"（右側）":""};}).filter(function(x){return x.item;});
+ var topImb=items.filter(function(x){return x.sev!=null&&x.sev>=33;})
+  .sort(function(a,b){return b.sev-a.sev;}).slice(0,3);
+ R.last={demo:!!demo,info:info,overall:overall,posture:posture,tpiScore:tpiScore,
+  pass:pass,total:tpiKeys.length,items:items,cs:cs,grade:gr,radar:radar,
+  radarLabels:radarLabels,symRows:symRows,symScore:symScore,limited:limited,
+  topImb:topImb,compare:compare};
+
+ /* ---- 第一頁 ---- */
+ var p1='<div class="rpt-band"><div><h3>體態分析結果 · 骨骼角度</h3>'+
+  '<span class="en">POSTURE ANALYSIS · SKELETAL</span></div>'+
+  '<span class="pg">第 1 頁／共 2 頁</span></div>'+
+  '<div class="rpt-p1"><div class="rpt-info">'+
+  '<div class="rpt-card"><h4>個人資訊</h4><dl class="rpt-kv">'+
+  "<dt>姓名</dt><dd>"+esc(info.name)+"</dd>"+
+  "<dt>性別</dt><dd>"+esc(info.sex)+"</dd>"+
+  "<dt>身高</dt><dd>"+esc(info.height)+"</dd>"+
+  "<dt>出生年</dt><dd>"+esc(info.birth)+"</dd>"+
+  "<dt>日期</dt><dd>"+esc(info.date)+"</dd>"+
+  "<dt>地點</dt><dd>"+esc(info.place)+"</dd></dl></div>"+
+  '<div class="rpt-card"><h4>綜合評級</h4>'+
+  '<div class="rpt-grade"><div class="rpt-ring"><b>'+gr.g+"</b><small>綜合評級</small></div>"+
+  '<div><div class="big">'+gr.label+(gr.rank?" · 指數第 "+gr.rank+"／100":"")+"</div>"+
+  '<div class="sub">綜合分數 '+(overall==null?"—":overall)+"／100<br>"+
+  "姿勢對齊 "+(posture==null?"未擷取":posture+" 分")+" · 篩檢通過 "+pass+"／"+tpiKeys.length+
+  "</div></div></div>"+R.sevBar(gr.index)+scaleHtml(gr.g)+
+  '<p style="font-size:12.5px;color:#8a6b3d;margin:10px 0 0!important;line-height:1.6">'+
+  "不平衡指數越低越好；評級與百分位為本工具估計，非母體常模。</p></div></div>"+
+  skelPanel("正面","FRONT",R.skelFront(items),cs.frontImg,"正面",
+   cs.front&&cs.front.score,cs.frontQuality)+
+  skelPanel("側面","SIDE",R.skelSide(items),cs.sideImg,"側面",
+   cs.side&&cs.side.score,cs.sideQuality)+
+  "</div>";
+
+ /* ---- 第二頁：不平衡清單 ---- */
+ var groups=["頭頸與肩","脊柱","骨盆","下肢"],imb="";
+ groups.forEach(function(g){
+  imb+='<div class="rpt-group"><b>'+g+"</b></div>";
+  items.filter(function(x){return x.group===g;}).forEach(function(it){
+   imb+='<article class="rpt-item"><div class="mus">'+R.muscle(it.region)+
+    "<small>紅：緊繃<br>藍：無力</small></div><div>"+
+    "<h5>"+esc(it.name)+"<small>"+esc(it.en)+"</small></h5>"+
+    '<div class="ang">'+(it.angle==null?"尚未擷取":f1(Math.abs(it.angle))+"° · "+esc(it.dir))+
+    " <span>（"+esc(it.std)+"，估計）</span></div>"+R.sevBar(it.sev)+
+    "<p><b>可能成因：</b>"+esc(it.cause)+"</p>"+
+    "<p><b>行為修正：</b>"+esc(it.fix)+"</p>"+
+    '<div class="rpt-chips">'+
+    it.tight.map(function(m){return '<span class="rpt-chip tight">緊繃 · '+esc(m)+"</span>";}).join("")+
+    it.weak.map(function(m){return '<span class="rpt-chip weak">無力 · '+esc(m)+"</span>";}).join("")+
+    "</div><p><b>揮桿連結：</b>"+esc(it.swing)+"</p></div></article>";
+  });
+ });
+ var tpiHtml=TPI_ITEMS.map(function(item){
+  var sides=item.side?["left","right"]:[null];
+  return sides.map(function(side){
+   var k=item.key+(side?":"+side:""),r=state.tpi[k];
+   var badge=!r?'<span class="none">未測</span>'
+    :r.result==="pass"?'<span class="pass">通過</span>'
+    :'<span class="limited">受限</span>';
+   return '<div class="row"><b>'+esc(item.name)+
+    (side?(side==="left"?"（左）":"（右）"):"")+'</b><span class="meta">'+
+    (r&&r.value!=null?f1(r.value)+" "+esc(item.unit)+" · ":"")+badge+"</span>"+
+    (r&&r.result==="limited"?"<p>揮桿連結："+esc(item.swing)+"</p>":"")+"</div>";
+  }).join("");
+ }).join("");
+ var rxHtml=(topImb.length||limited.length)?
+  "<ul>"+topImb.map(function(it){
+    return "<li><b>"+esc(it.name)+" "+f1(Math.abs(it.angle))+"°（"+R.sevWord(it.sev)+
+     "）</b>："+esc(it.fix)+"</li>";}).join("")+
+   limited.map(function(x){
+    return "<li><b>"+esc(x.item.name)+esc(x.side)+"受限</b>："+esc(x.item.train)+"</li>";}).join("")+"</ul>"
+  :"<p>沒有明顯不平衡或受限項目，維持活動度與力量訓練，4–6 週後重測。</p>";
+ var p2='<div class="rpt-band"><div><h3>身體不平衡清單</h3>'+
+  '<span class="en">BODY IMBALANCES</span></div>'+
+  '<span class="pg">第 2 頁／共 2 頁</span></div>'+
+  '<div class="rpt-imb">'+imb+"</div>"+
+  '<div class="rpt-band" style="margin-top:22px"><div><h3>高爾夫身體篩檢與訓練處方</h3>'+
+  '<span class="en">GOLF BODY SCREENING · TRAINING</span></div></div>'+
+  '<div class="rpt-rx"><div class="rpt-card"><h4>能力雷達圖</h4>'+
+  R.radarSvg(radarLabels,radar)+
+  '<p style="text-align:center">左右對稱 '+(symScore==null?"資料不足":symScore+" 分")+
+  " · 篩檢通過 "+pass+"／"+tpiKeys.length+"</p></div>"+
+  '<div class="rpt-card"><h4>訓練處方（優先順序）</h4>'+rxHtml+
+  "<p><b>每週節奏建議：</b>活動度與矯正練習每週 3 次、每次 15–20 分鐘；"+
+  "力量訓練每週 2 次；練習場揮桿前先做 5 分鐘對應活動度熱身。"+
+  "2–4 週後重測同一項目，比較角度與通過數。</p>"+
+  "<p><b>歷史比較：</b>"+esc(compare)+"</p></div></div>"+
+  '<h4 style="margin:20px 0 10px;font-size:16px;letter-spacing:.1em;color:#7a4a12">'+
+  "篩檢 14 項明細（參考 TPI 身體—揮桿連結概念）</h4>"+
+  '<div class="rpt-tpi">'+tpiHtml+"</div>"+
+  '<div class="rpt-note"><b>判讀說明：</b>身體不平衡多半來自錯誤姿勢造成的肌肉不平衡，'+
+  "多數可透過適合自己的伸展與訓練改善；運動前建議諮詢專業教練或治療師。"+
+  "本報告由手機影像骨架估計與參考 TPI 概念的篩檢模組產生，門檻為本工具自訂；"+
+  "<b>不是醫療診斷、不是 TPI 官方認證</b>，骨骼與肌肉圖為示意，與實際角度不完全對應。"+
+  "會痛、麻、無力請就醫評估。</div>";
+
+ $("reportOut").innerHTML='<div id="reportPrintRoot"><div id="reportSheet"><div class="rpt">'+
+  '<section class="rpt-page">'+
+  (demo?'<div class="rpt-note rpt-demo"><b>示範報告預覽</b>：合成骨架與示範篩檢結果，不是你的紀錄。</div>':"")+
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px">'+
+  "<div>"+window.DLM_LOGO("on-light")+
+  '<div style="font-size:clamp(23px,3vw,31px);font-weight:900;color:#332211">體態與高爾夫身體評估報告</div>'+
+  '<div style="color:#7a5c2e;font-weight:800">選手：'+esc(info.name)+" · "+esc(info.date)+
+  (demo?" · 示範":"")+"</div></div>"+
+  '<div style="text-align:right"><div style="font-size:52px;font-weight:900;color:#c77414;line-height:1">'+
+  (overall==null?"—":overall)+'</div><div style="color:#7a5c2e;font-weight:900">綜合分數／100</div></div></div>'+
+  p1+"</section>"+
+  '<section class="rpt-page">'+p2+"</section>"+
+  "</div></div></div>";
+ if(!demo){
+  state.tpiHistory=state.tpiHistory||[];
+  var lastH=state.tpiHistory[state.tpiHistory.length-1];
+  if(!lastH||lastH.pass!==pass||lastH.total!==tpiKeys.length||
+     Date.now()-new Date(lastH.at).getTime()>60000)
+   state.tpiHistory.push({at:new Date().toISOString(),pass:pass,
+    total:tpiKeys.length,overall:overall});
+ }
+ if(typeof clog==="function")clog("兩頁式評估報告已產生（綜合 "+overall+" 分"+(demo?"，示範":"")+"）");
+ setTimeout(function(){var o=$("reportOut");
+  if(o)try{o.scrollIntoView({behavior:"smooth",block:"start"});}catch(e){}},80);
+ return R.last;
+}
+R.build=buildReport;
+window.__rptBuild=buildReport;
+if(window.__reportTest)window.__reportTest.buildFullReport=buildReport;
+
+/* 按鈕改接新報告（clone 移除舊監聽） */
+function rewire(id,fn){
+ var b=$(id);if(!b)return null;
+ var nb=b.cloneNode(true);b.parentNode.replaceChild(nb,b);
+ nb.addEventListener("click",fn);return nb;
+}
+rewire("btnFullReport2",function(){buildReport(false);});
+rewire("btnReportDemo",function(){buildReport(true);});
+rewire("btnReportPrint",function(){
+ var btn=this,r=R.last||buildReport(false);if(!r)return;
+ btn.disabled=true;btn.textContent="PDF 產生中…";
+ R.pdfPages(r).then(function(pages){
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(R.jpegPdf(pages));
+  a.download="體態評估報告-"+r.info.name+".pdf";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  btn.disabled=false;btn.textContent="下載 PDF 報告";
+ }).catch(function(){btn.disabled=false;btn.textContent="下載 PDF 報告";});
+});
+rewire("btnReportPng",function(){
+ var r=R.last||buildReport(false);if(!r)return;
+ R.pngImage(r).then(function(blob){
+  if(!blob)return;
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="體態評估報告-"+r.info.name+".png";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+ });
+});
+})();
+</script>
+<script>
+(function(){
+"use strict";
+var R=window.__rpt,f1=R.f1;
+var W=1240,H=1754,INK="#241a0e",BROWN="#332211",GOLD="#c77414",RED="#dc2626";
+function page(){var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+ var ctx=cv.getContext("2d");ctx.fillStyle="#fffaf0";ctx.fillRect(0,0,W,H);
+ ctx.textAlign="left";return[cv,ctx];}
+function wrap(ctx,text,x,y,maxW,lh){
+ var line="",yy=y;
+ String(text).split("").forEach(function(ch){
+  if(ctx.measureText(line+ch).width>maxW&&line){ctx.fillText(line,x,yy);yy+=lh;line=ch;}
+  else line+=ch;});
+ if(line)ctx.fillText(line,x,yy);
+ return yy+lh;
+}
+function band(ctx,y,title,en,pg){
+ ctx.fillStyle=BROWN;roundRect(ctx,48,y,W-96,104,18);ctx.fill();
+ ctx.fillStyle="#fff8ec";ctx.font="900 42px 'Noto Sans TC',sans-serif";
+ ctx.fillText(title,76,y+50);
+ ctx.fillStyle="#e8c98f";ctx.font="800 22px 'Noto Sans TC',sans-serif";
+ ctx.fillText(en,78,y+86);
+ if(pg){ctx.textAlign="right";ctx.fillStyle="#ffb35c";
+  ctx.font="900 28px 'Noto Sans TC',sans-serif";ctx.fillText(pg,W-76,y+62);
+  ctx.textAlign="left";}
+ return y+128;
+}
+function roundRect(ctx,x,y,w,h,r){
+ ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
+ ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);
+ ctx.closePath();
+}
+function sevBar(ctx,x,y,w,p){
+ var segs=[["#8fce6e",.33],["#ffb35c",.33],["#e5482e",.34]],cx=x;
+ ctx.globalAlpha=.32;
+ segs.forEach(function(sg){ctx.fillStyle=sg[0];
+  ctx.fillRect(cx,y,w*sg[1],20);cx+=w*sg[1];});
+ ctx.globalAlpha=1;
+ if(p!=null){ctx.fillStyle=p<33?"#6db85a":p<66?"#f59e0b":"#dc2626";
+  ctx.fillRect(x,y,w*p/100,20);
+  ctx.fillStyle=BROWN;ctx.fillRect(x+w*p/100-2,y-3,4,26);}
+ ctx.fillStyle="#7a5c2e";ctx.font="800 21px 'Noto Sans TC',sans-serif";
+ ctx.fillText("維持",x,y+46);ctx.textAlign="center";
+ ctx.fillText("留意",x+w/2,y+46);ctx.textAlign="right";
+ ctx.fillText(p==null?"未擷取":p+"% · "+R.sevWord(p),x+w,y+46);
+ ctx.textAlign="left";
+}
+function bone(ctx,x1,y1,x2,y2,w){
+ ctx.strokeStyle="#b9a888";ctx.lineWidth=w;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+}
+function dot(ctx,x,y){ctx.beginPath();ctx.fillStyle="#fff";
+ ctx.arc(x,y,8,0,7);ctx.fill();ctx.strokeStyle="#1e3a5f";ctx.lineWidth=4;ctx.stroke();}
+function angLbl(ctx,x,y,it,align){
+ ctx.fillStyle=RED;ctx.font="900 34px 'Noto Sans TC',sans-serif";
+ ctx.textAlign=align||"left";
+ ctx.fillText(it&&it.angle!=null?Math.round(Math.abs(it.angle))+"°":"—",x,y);
+ ctx.textAlign="left";
+}
+function byName(items,n){return items.filter(function(x){return x.name===n;})[0];}
+/* 畫布版骨骼示意（與網頁版同構圖） */
+function skelCanvas(ctx,x,y,w,h,view,items){
+ var sx=w/320,sy=h/556;
+ ctx.save();ctx.translate(x,y);ctx.scale(sx,sy);
+ ctx.lineWidth=2/Math.min(sx,sy)*sx;
+ if(view==="front"){
+  ctx.strokeStyle="#9b8a68";ctx.setLineDash([7,7]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(160,8);ctx.lineTo(160,548);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#efe6d2";ctx.strokeStyle="#8f7c58";ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(160,58,33,41,0,0,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#b3a07c";
+  [148,172].forEach(function(ex){ctx.beginPath();ctx.arc(ex,56,6,0,7);ctx.fill();});
+  for(var i=0;i<9;i++){ctx.fillStyle="#e0d0ab";
+   roundRect(ctx,152,116+i*17,16,11,4);ctx.fill();}
+  for(var r=0;r<5;r++){var ry=132+r*19,rw=52+r*7;
+   ctx.strokeStyle="#b9a888";ctx.lineWidth=6;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(160,ry);
+   ctx.quadraticCurveTo(160-rw,ry+4,160-rw+8,ry+26);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(160,ry);
+   ctx.quadraticCurveTo(160+rw,ry+4,160+rw-8,ry+26);ctx.stroke();}
+  bone(ctx,160,126,100,134,8);bone(ctx,160,126,220,134,8);
+  bone(ctx,100,134,84,222,12);bone(ctx,220,134,236,222,12);
+  bone(ctx,84,222,90,306,10);bone(ctx,236,222,230,306,10);
+  ctx.fillStyle="#e9dcbc";ctx.strokeStyle="#8f7c58";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(112,258);ctx.quadraticCurveTo(160,238,208,258);
+  ctx.quadraticCurveTo(214,292,188,306);ctx.quadraticCurveTo(160,316,132,306);
+  ctx.quadraticCurveTo(106,292,112,258);ctx.fill();ctx.stroke();
+  bone(ctx,126,300,118,408,14);bone(ctx,194,300,202,408,14);
+  bone(ctx,118,408,114,518,11);bone(ctx,202,408,206,518,11);
+  ctx.strokeStyle=RED;ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(100,134);ctx.lineTo(220,134);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(120,282);ctx.lineTo(200,282);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(194,300);ctx.lineTo(202,408);ctx.lineTo(206,518);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(126,300);ctx.lineTo(118,408);ctx.lineTo(114,518);ctx.stroke();
+  dot(ctx,100,134);dot(ctx,220,134);dot(ctx,120,282);dot(ctx,200,282);
+  dot(ctx,202,408);dot(ctx,118,408);
+  angLbl(ctx,262,146,byName(items,"肩線傾斜"));
+  angLbl(ctx,58,296,byName(items,"骨盆傾斜"),"right");
+  angLbl(ctx,240,352,byName(items,"骨盆旋轉"));
+  angLbl(ctx,262,414,byName(items,"左膝排列"));
+  angLbl(ctx,58,414,byName(items,"右膝排列"),"right");
+ }else{
+  ctx.strokeStyle="#9b8a68";ctx.setLineDash([7,7]);ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(196,8);ctx.lineTo(196,548);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#efe6d2";ctx.strokeStyle="#8f7c58";ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(142,56,38,44,0,0,7);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(106,58);ctx.lineTo(92,70);ctx.lineTo(108,76);
+  ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle="#b3a07c";ctx.beginPath();ctx.arc(124,52,6,0,7);ctx.fill();
+  ctx.strokeStyle="#b9a888";ctx.lineWidth=13;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(152,104);ctx.quadraticCurveTo(168,190,158,282);ctx.stroke();
+  for(var r2=0;r2<5;r2++){var ry2=134+r2*19;
+   ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(158,ry2);
+   ctx.quadraticCurveTo(112,ry2+6,108,ry2+28);ctx.stroke();}
+  bone(ctx,150,138,142,224,12);bone(ctx,142,224,148,306,10);
+  ctx.fillStyle="#e9dcbc";ctx.strokeStyle="#8f7c58";ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(152,282,30,32,0,0,7);ctx.fill();ctx.stroke();
+  bone(ctx,148,306,160,410,14);bone(ctx,160,410,152,518,11);
+  ctx.strokeStyle=RED;ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(140,58);ctx.lineTo(150,138);ctx.lineTo(152,284);
+  ctx.lineTo(160,410);ctx.lineTo(152,518);ctx.stroke();
+  dot(ctx,140,58);dot(ctx,150,138);dot(ctx,152,284);dot(ctx,160,410);dot(ctx,152,518);
+  angLbl(ctx,244,64,byName(items,"頭前傾"));
+  angLbl(ctx,244,156,byName(items,"胸椎與軀幹前傾"));
+  angLbl(ctx,92,358,byName(items,"骨盆前移"),"right");
+  angLbl(ctx,92,454,byName(items,"膝屈曲"),"right");
+ }
+ ctx.restore();
+}
+function drawThumb(ctx,src,x,y,w,label){
+ return new Promise(function(res){
+  ctx.fillStyle="#e9dfc9";roundRect(ctx,x,y,w,w*16/9+34,12);ctx.fill();
+  ctx.fillStyle="#5c4420";ctx.font="900 20px 'Noto Sans TC',sans-serif";
+  ctx.textAlign="center";ctx.fillText(label,x+w/2,y+w*16/9+26);ctx.textAlign="left";
+  if(!src){ctx.fillStyle="#8a6b3d";ctx.textAlign="center";
+   ctx.fillText("尚未擷取",x+w/2,y+w*8/9);ctx.textAlign="left";res();return;}
+  var img=new Image();
+  img.onload=function(){ctx.save();roundRect(ctx,x,y,w,w*16/9,12);ctx.clip();
+   ctx.drawImage(img,x,y,w,w*16/9);ctx.restore();res();};
+  img.onerror=function(){res();};
+  img.src=src;
+ });
+}
+function skelPanel(ctx,x,y,w,title,en,view,r,score,quality,img,cap){
+ ctx.fillStyle="#fffdf6";ctx.strokeStyle="rgba(190,150,90,.6)";ctx.lineWidth=2;
+ roundRect(ctx,x,y,w,1180,20);ctx.fill();ctx.stroke();
+ ctx.fillStyle=BROWN;ctx.font="900 40px 'Noto Sans TC',sans-serif";
+ ctx.textAlign="center";ctx.fillText(title,x+w/2,y+56);
+ ctx.fillStyle="#a07c42";ctx.font="800 20px 'Noto Sans TC',sans-serif";
+ ctx.fillText(en,x+w/2,y+88);ctx.textAlign="left";
+ skelCanvas(ctx,x+14,y+104,w-28,880,view,r.items);
+ var gr=R.gradeOf(score);
+ ctx.fillStyle=BROWN;roundRect(ctx,x,y+1052,w,128,20);ctx.fill();
+ ctx.fillRect(x,y+1052,w,40);
+ ctx.fillStyle="#ffb35c";ctx.font="900 74px 'Noto Sans TC',sans-serif";
+ ctx.fillText(gr.g,x+30,y+1140);
+ ctx.fillStyle="#ffe9c9";ctx.font="800 27px 'Noto Sans TC',sans-serif";
+ ctx.fillText(title+"評級 "+gr.label,x+110,y+1104);
+ ctx.font="700 24px 'Noto Sans TC',sans-serif";
+ ctx.fillText(gr.rank?"不平衡指數第 "+gr.rank+"／100（估計）":"完成擷取後顯示評級",
+  x+110,y+1146);
+ return drawThumb(ctx,img,x+w-138,y+820,124,cap+"擷取影像");
+}
+R.pdfPages=function(r){
+ var pages=[];
+ var p1=page(),c1=p1[1];
+ c1.fillStyle=BROWN;c1.font="900 54px 'Noto Sans TC',sans-serif";
+ c1.fillText("體態與高爾夫身體評估報告",48,84);
+ c1.fillStyle="#7a5c2e";c1.font="800 30px 'Noto Sans TC',sans-serif";
+ c1.fillText("動了嗎？高爾夫模擬器 · 選手："+r.info.name+" · "+r.info.date+
+  (r.demo?" · 示範報告":""),48,132);
+ c1.textAlign="right";c1.fillStyle=GOLD;
+ c1.font="900 84px 'Noto Sans TC',sans-serif";
+ c1.fillText(r.overall==null?"—":String(r.overall),W-48,96);
+ c1.fillStyle="#7a5c2e";c1.font="900 24px 'Noto Sans TC',sans-serif";
+ c1.fillText("綜合分數／100",W-48,132);c1.textAlign="left";
+ var y=band(c1,164,"體態分析結果 · 骨骼角度","POSTURE ANALYSIS · SKELETAL","第 1 頁／共 2 頁");
+ /* 左欄個人資訊＋評級 */
+ var lx=48,lw=348;
+ c1.fillStyle="#fffdf6";c1.strokeStyle="rgba(190,150,90,.6)";c1.lineWidth=2;
+ roundRect(c1,lx,y,lw,1180,20);c1.fill();c1.stroke();
+ var yy=y+58;
+ c1.fillStyle="#7a4a12";c1.font="900 28px 'Noto Sans TC',sans-serif";
+ c1.fillText("個人資訊",lx+30,yy);yy+=22;
+ [["姓名",r.info.name],["性別",r.info.sex],["身高",r.info.height],
+  ["出生年",r.info.birth],["日期",r.info.date],["地點",r.info.place]]
+ .forEach(function(kv){yy+=52;
+  c1.fillStyle="#8a6b3d";c1.font="800 27px 'Noto Sans TC',sans-serif";
+  c1.fillText(kv[0],lx+30,yy);
+  c1.fillStyle=INK;c1.font="900 27px 'Noto Sans TC',sans-serif";
+  c1.textAlign="right";c1.fillText(String(kv[1]),lx+lw-30,yy);c1.textAlign="left";});
+ yy+=66;c1.strokeStyle="rgba(190,150,90,.5)";c1.beginPath();
+ c1.moveTo(lx+30,yy);c1.lineTo(lx+lw-30,yy);c1.stroke();yy+=58;
+ c1.fillStyle="#7a4a12";c1.font="900 28px 'Noto Sans TC',sans-serif";
+ c1.fillText("綜合評級",lx+30,yy);yy+=36;
+ c1.beginPath();c1.fillStyle="#f7ecd4";c1.strokeStyle="#e8a33d";c1.lineWidth=8;
+ c1.arc(lx+lw/2,yy+96,92,0,7);c1.fill();c1.stroke();
+ c1.fillStyle=GOLD;c1.font="900 104px 'Noto Sans TC',sans-serif";
+ c1.textAlign="center";c1.fillText(r.grade.g,lx+lw/2,yy+128);
+ c1.fillStyle="#8a6b3d";c1.font="900 22px 'Noto Sans TC',sans-serif";
+ c1.fillText("綜合評級",lx+lw/2,yy+162);c1.textAlign="left";yy+=232;
+ c1.fillStyle=INK;c1.font="900 32px 'Noto Sans TC',sans-serif";
+ c1.textAlign="center";
+ c1.fillText(r.grade.label+(r.grade.rank?" · 指數第 "+r.grade.rank+"／100":""),
+  lx+lw/2,yy);yy+=44;
+ c1.fillStyle="#6d5433";c1.font="700 25px 'Noto Sans TC',sans-serif";
+ c1.fillText("姿勢對齊 "+(r.posture==null?"未擷取":r.posture+" 分")+
+  " · 篩檢通過 "+r.pass+"／"+r.total,lx+lw/2,yy);c1.textAlign="left";yy+=30;
+ sevBar(c1,lx+30,yy,lw-60,r.grade.index);yy+=104;
+ [["S","0–10"],["A","11–20"],["B","21–35"],["C","36–50"],["D","51–100"]]
+ .forEach(function(sc,i){
+  var bw=(lw-60-24)/5,bx=lx+30+i*(bw+6);
+  c1.fillStyle=sc[0]===r.grade.g?"#f2761b":"rgba(214,164,90,.2)";
+  roundRect(c1,bx,yy,bw,76,10);c1.fill();
+  c1.fillStyle=sc[0]===r.grade.g?"#fff":BROWN;
+  c1.font="900 32px 'Noto Sans TC',sans-serif";c1.textAlign="center";
+  c1.fillText(sc[0],bx+bw/2,yy+36);
+  c1.font="800 17px 'Noto Sans TC',sans-serif";
+  c1.fillText(sc[1],bx+bw/2,yy+62);c1.textAlign="left";});
+ yy+=116;c1.fillStyle="#8a6b3d";c1.font="700 22px 'Noto Sans TC',sans-serif";
+ wrap(c1,"不平衡指數越低越好；評級與百分位為本工具估計，非母體常模。",
+  lx+30,yy,lw-60,32);
+ return Promise.all([
+  skelPanel(c1,424,y,384,"正面","FRONT","front",r,
+   r.cs.front&&r.cs.front.score,r.cs.frontQuality,r.cs.frontImg,"正面"),
+  skelPanel(c1,832,y,360,"側面","SIDE","side",r,
+   r.cs.side&&r.cs.side.score,r.cs.sideQuality,r.cs.sideImg,"側面")
+ ]).then(function(){
+  c1.fillStyle="#8a6b3d";c1.font="700 23px 'Noto Sans TC',sans-serif";
+  c1.fillText("角度由擷取骨架計算（估計）；骨骼圖為示意。非醫療診斷。",48,H-56);
+  pages.push(p1[0]);
+  /* 第二頁 */
+  var p2=page(),c2=p2[1];
+  var y2=band(c2,48,"身體不平衡清單","BODY IMBALANCES","第 2 頁／共 2 頁");
+  var colW=(W-96-24)/2;
+  r.items.forEach(function(it,i){
+   var cx=48+(i%2)*(colW+24),cy=y2+Math.floor(i/2)*252;
+   c2.fillStyle="#fffdf6";c2.strokeStyle="rgba(190,150,90,.55)";c2.lineWidth=2;
+   roundRect(c2,cx,cy,colW,232,16);c2.fill();c2.stroke();
+   c2.fillStyle=BROWN;c2.font="900 32px 'Noto Sans TC',sans-serif";
+   c2.fillText(it.name,cx+24,cy+46);
+   c2.fillStyle="#a07c42";c2.font="800 18px 'Noto Sans TC',sans-serif";
+   c2.fillText(it.en,cx+24+c2.measureText(it.name).width+58,cy+46);
+   c2.fillStyle="#c2410c";c2.font="900 27px 'Noto Sans TC',sans-serif";
+   c2.fillText(it.angle==null?"尚未擷取":f1(Math.abs(it.angle))+"° · "+it.dir,
+    cx+24,cy+86);
+   c2.fillStyle="#7a5c2e";c2.font="700 21px 'Noto Sans TC',sans-serif";
+   c2.fillText(it.std+"（估計）",cx+24,cy+116);
+   sevBar(c2,cx+24,cy+132,colW-48,it.sev);
+   c2.fillStyle="#4a3820";c2.font="700 21px 'Noto Sans TC',sans-serif";
+   wrap(c2,"修正："+it.fix,cx+24,cy+204,colW-48,28);
+  });
+  var y3=y2+5*252+16;
+  c2.fillStyle="#fff7e6";c2.strokeStyle="rgba(214,164,90,.7)";
+  roundRect(c2,48,y3,W-96,150,16);c2.fill();c2.stroke();
+  c2.fillStyle="#4a3418";c2.font="700 24px 'Noto Sans TC',sans-serif";
+  wrap(c2,"判讀說明：本報告由手機影像骨架估計與參考 TPI 身體—揮桿連結概念的"+
+   "篩檢模組產生，門檻為本工具自訂；不是醫療診斷、不是 TPI 官方認證，"+
+   "骨骼與肌肉圖為示意。會痛、麻、無力請就醫評估。",76,y3+48,W-152,36);
+  pages.push(p2[0]);
+  /* 第三頁起：篩檢＋處方（PDF 附頁，自動分頁） */
+  var lines=[];
+  lines.push({t:"篩檢 14 項明細（參考 TPI 概念）",h:1});
+  TPI_ITEMS.forEach(function(item){
+   var sides=item.side?["left","right"]:[null];
+   sides.forEach(function(side){
+    var k=item.key+(side?":"+side:""),res=state.tpi[k];
+    lines.push({t:"・"+item.name+(side?(side==="left"?"（左）":"（右）"):"")+"："+
+     (!res?"未測":res.result==="pass"?"通過":"受限")+
+     (res&&res.value!=null?"（"+f1(res.value)+" "+item.unit+"）":""),
+     c:res&&res.result==="limited"?"#c2410c":INK});
+    if(res&&res.result==="limited")
+     lines.push({t:"　揮桿連結："+item.swing,small:1});
+   });
+  });
+  lines.push({t:"訓練處方（優先順序）",h:1});
+  var rxLines=[];
+  r.topImb.forEach(function(it){rxLines.push(it.name+" "+
+   f1(Math.abs(it.angle))+"°（"+R.sevWord(it.sev)+"）："+it.fix);});
+  r.limited.forEach(function(x){rxLines.push(x.item.name+x.side+"受限："+x.item.train);});
+  if(!rxLines.length)rxLines.push("沒有明顯不平衡或受限項目，維持訓練，4–6 週後重測。");
+  rxLines.forEach(function(t){lines.push({t:"・"+t});});
+  lines.push({t:"每週節奏：活動度與矯正每週 3 次、每次 15–20 分鐘；力量每週 2 次；"+
+   "揮桿前 5 分鐘對應活動度熱身。2–4 週後重測比較。",small:1});
+  lines.push({t:"歷史比較："+r.compare,small:1});
+  var p3=page(),c3=p3[1];
+  var y4=band(c3,48,"高爾夫身體篩檢與訓練處方","GOLF BODY SCREENING · TRAINING","");
+  lines.forEach(function(ln){
+   var size=ln.h?32:ln.small?23:26,lh=ln.h?52:ln.small?34:40;
+   c3.font=(ln.h?"900 ":"700 ")+size+"px 'Noto Sans TC',sans-serif";
+   var est=Math.max(1,Math.ceil(c3.measureText(ln.t).width/(W-140)));
+   if(y4+est*lh>H-70){
+    pages.push(p3[0]);p3=page();c3=p3[1];
+    y4=band(c3,48,"高爾夫身體篩檢與訓練處方（續）","GOLF BODY SCREENING · TRAINING","");
+    c3.font=(ln.h?"900 ":"700 ")+size+"px 'Noto Sans TC',sans-serif";
+   }
+   c3.fillStyle=ln.h?BROWN:(ln.c||(ln.small?"#5c4420":INK));
+   y4=wrap(c3,ln.t,ln.h?48:64,y4+ (ln.h?18:0),W-140,lh);
+   if(ln.h)y4+=6;
+  });
+  pages.push(p3[0]);
+  return pages.map(function(cv){return cv.toDataURL("image/jpeg",0.9);});
+ });
+};
+R.pngImage=function(r){
+ return R.pdfPages(r).then(function(urls){
+  return new Promise(function(res){
+   var imgs=[],done=0;
+   urls.slice(0,2).forEach(function(u,i){
+    var img=new Image();
+    img.onload=function(){imgs[i]=img;if(++done===2){
+     var cv=document.createElement("canvas");cv.width=W;cv.height=H*2;
+     var ctx=cv.getContext("2d");
+     ctx.drawImage(imgs[0],0,0);ctx.drawImage(imgs[1],0,H);
+     cv.toBlob(res,"image/png");}};
+    img.onerror=function(){res(null);};
+    img.src=u;});
+  });
+ });
+};
+R.jpegPdf=function(dataUrls){
+ var enc=new TextEncoder(),parts=[],offsets=[],len=0;
+ function push(x){var b=typeof x==="string"?enc.encode(x):x;
+  parts.push(b);len+=b.length;}
+ function obj(n,body){offsets[n]=len;push(n+" 0 obj\n"+body+"\nendobj\n");}
+ push("%PDF-1.4\n");
+ var n=dataUrls.length,kids=[];
+ for(var i=0;i<n;i++)kids.push((3+i*2)+" 0 R");
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,"<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+n+" >>");
+ dataUrls.forEach(function(url,i){
+  var pageObj=3+i*2,imgObj=4+i*2;
+  obj(pageObj,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "+
+   "/Resources << /XObject << /Im"+i+" "+imgObj+" 0 R >> >> "+
+   "/Contents "+(3+n*2+i)+" 0 R >>");
+  var b64=url.split(",")[1],bin=atob(b64);
+  var bytes=new Uint8Array(bin.length);
+  for(var j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
+  offsets[imgObj]=len;
+  push(imgObj+" 0 obj\n<< /Type /XObject /Subtype /Image /Width 1240 "+
+   "/Height 1754 /ColorSpace /DeviceRGB /BitsPerComponent 8 "+
+   "/Filter /DCTDecode /Length "+bytes.length+" >>\nstream\n");
+  push(bytes);push("\nendstream\nendobj\n");
+ });
+ dataUrls.forEach(function(url,i){
+  var content="q 595 0 0 842 0 0 cm /Im"+i+" Do Q";
+  obj(3+n*2+i,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+ });
+ var xrefAt=len,total=3+n*3;
+ push("xref\n0 "+total+"\n0000000000 65535 f \n");
+ for(var k=1;k<total;k++)push(String(offsets[k]).padStart(10,"0")+" 00000 n \n");
+ push("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xrefAt+"\n%%EOF");
+ return new Blob(parts,{type:"application/pdf"});
+};
+})();
+</script>
+<script>
+/* ===== 全站減法整理：主畫面收起工程入口、狀態文字白話化 ===== */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+/* PIN 加入條：桌機／iPad 主畫面預設收成一顆小按鈕，手機寬度維持完整 */
+var bar=$("actJoinBar");
+if(bar&&!bar.querySelector(".join-toggle")){
+ var t=document.createElement("button");
+ t.type="button";t.className="join-toggle";
+ t.textContent="這台是手機相機？";
+ bar.insertBefore(t,bar.firstChild);
+ bar.classList.add("join-collapsed");
+ t.addEventListener("click",function(){
+  var open=bar.classList.toggle("join-collapsed")===false;
+  t.textContent=open?"收起":"這台是手機相機？";
+  if(open){var inp=$("actJoinPin");if(inp)inp.focus();}
+ });
+}
+/* 狀態文字白話化：不出現「通道」等工程術語 */
+var MAP=[["通道建立中，先不要掃…","準備中，稍等一下…"],
+ ["通道建立失敗，點我重試","連接未就緒，點我重試"],
+ ["手機未連接 · 通道建立中","手機未連接 · 準備中"],
+ ["手機未連接 · 通道建立失敗，點 QR 區重試","手機未連接 · 點 QR 區重試"],
+ ["已就緒，等待手機掃描連接…","等待手機掃描連接…"],
+ ["已連接 · 相機正在傳送畫面","已連接 · 手機畫面傳送中"]];
+function simplify(el){
+ if(!el)return;
+ var txt=el.textContent;
+ MAP.forEach(function(m){txt=txt.split(m[0]).join(m[1]);});
+ if(txt!==el.textContent)el.textContent=txt;
+}
+/* 選單減法：3D 與身體評估已整合，選單只留一項；名稱與四項入口一致 */
+var menuBody=document.querySelector('#uxMenu [data-uxgo="body"]');
+if(menuBody)menuBody.innerHTML="<span>3D 動作與身體評估<small>掃描站姿、立體骨架、篩檢與報告</small></span>";
+var menu3d=document.querySelector('#uxMenu [data-uxgo="3d"]');
+if(menu3d)menu3d.style.display="none";
+var menuSim=document.querySelector('#uxMenu [data-uxgo="sim"]');
+if(menuSim)menuSim.innerHTML="<span>練習場<small>選桿打靶、球路與擊球分析</small></span>";
+["actQrSt","actDev"].forEach(function(id){
+ var el=$(id);if(!el)return;
+ simplify(el);
+ new MutationObserver(function(){simplify(el);})
+  .observe(el,{childList:true,characterData:true,subtree:true});
+});
+})();
+</script>
 </body>
 </html>
