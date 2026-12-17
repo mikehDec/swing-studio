@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="app-version" content="2026.12.17-2">
+<meta name="app-version" content="2026.12.17-4">
 <meta http-equiv="Cache-Control" content="no-cache">
 <style>
 /* boot screen: painted first, hides every intermediate layout (old tab
@@ -2187,6 +2187,89 @@ table{font-size:14.5px} th{font-size:13.5px;color:#c3d4e2}
  font-size:13.5px;font-weight:900;cursor:pointer;min-height:40px}
 body[data-ux="sim"] #mediaWait{bottom:calc(204px + var(--safe-b,0px))}
 @media(max-width:640px){body[data-ux="sim"] #mediaWait{bottom:calc(188px + var(--safe-b,0px))}}
+
+/* ===== stability + OpenCap-style 3D + guided capture ===== */
+.qchip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:900;vertical-align:1px}
+.qchip.q-good{background:rgba(74,222,128,.22);color:#86efac}
+.qchip.q-ok{background:rgba(251,191,36,.22);color:#fcd34d}
+.qchip.q-bad{background:rgba(248,113,113,.25);color:#fca5a5}
+.qchip.q-wait{background:rgba(255,255,255,.14);color:#e7e5e4}
+.cap-wrap{display:grid;gap:14px}
+@media(min-width:760px){.cap-wrap{grid-template-columns:300px 1fr}}
+.cap-stage{position:relative;background:#0a141f;border:1px solid rgba(255,233,201,.2);
+ border-radius:16px;overflow:hidden;aspect-ratio:9/13;max-height:520px;margin:0 auto;width:min(300px,100%)}
+.cap-stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+ font-size:96px;font-weight:900;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.7);pointer-events:none}
+.cap-steps{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.cap-steps span{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,233,201,.3);
+ font-weight:800;font-size:14px;color:var(--muted)}
+.cap-steps span.on{background:rgba(255,154,61,.9);color:#1c1206;border-color:transparent}
+.cap-steps span.done{background:rgba(74,222,128,.2);color:#86efac;border-color:rgba(74,222,128,.5)}
+.cap-checks{list-style:none;margin:10px 0;padding:0;display:grid;gap:7px}
+.cap-checks li{display:flex;gap:10px;align-items:center;font-size:15.5px;font-weight:700;color:var(--muted)}
+.cap-checks li i{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;
+ justify-content:center;font-style:normal;font-size:14px;background:rgba(255,255,255,.1);color:#d6d3d1}
+.cap-checks li.ok{color:#e7f6ec}.cap-checks li.ok i{background:#16a34a;color:#fff}
+.cap-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
+.cap-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f59e0b,#22c55e);transition:width .25s}
+details.fold{border:1px solid rgba(255,233,201,.18);border-radius:14px;padding:12px 14px;margin:12px 0;
+ background:rgba(255,255,255,.025)}
+details.fold summary{cursor:pointer;font-weight:900;font-size:16.5px;min-height:44px;display:flex;align-items:center}
+.calib-grid{display:grid;gap:8px;margin:10px 0}
+@media(min-width:640px){.calib-grid{grid-template-columns:repeat(3,1fr)}}
+.calib-grid div{background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px}
+.calib-grid span{display:block;font-size:13px;color:var(--muted);font-weight:800}
+.calib-grid b{font-size:20px}
+#checkerWrap{position:fixed;inset:0;z-index:120;background:#fff;display:none;flex-direction:column}
+#checkerWrap.open{display:flex}
+#checkerWrap .ck-head{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#111;color:#fff;flex-wrap:wrap}
+#checkerCv{flex:1;width:100%}
+
+/* ===== inline live stage (body / 3D pages) + report sheet ===== */
+.live-stage{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0;align-items:flex-start}
+.live-stage .ls-win{position:relative;width:min(300px,100%);aspect-ratio:9/16;
+ max-height:56dvh;background:#000;border:1.5px solid rgba(255,205,140,.65);
+ border-radius:16px;overflow:hidden;flex:none}
+.live-stage .ls-win video{width:100%;height:100%;object-fit:contain;display:block}
+.live-stage .ls-win canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.live-stage .ls-label{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;
+ background:linear-gradient(transparent,rgba(0,0,0,.88));color:#fff;
+ font-size:13px;font-weight:800;line-height:1.5}
+.live-stage .ls-wait{position:absolute;inset:0;display:flex;align-items:center;
+ justify-content:center;color:#ffd9a0;font-size:14.5px;font-weight:800;
+ text-align:center;padding:16px;line-height:1.7}
+.live-stage .ls-win.has-video .ls-wait{display:none}
+.live-stage .ls-empty{flex:1 1 260px;border:1.5px dashed rgba(255,205,140,.5);
+ border-radius:16px;padding:22px;text-align:center;color:var(--muted);
+ font-weight:700;line-height:1.8;background:rgba(255,255,255,.03)}
+.live-stage .ls-empty b{color:var(--ink);font-size:17px}
+.cap-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.cap-stage canvas{z-index:2}.cap-count{z-index:3}
+#reportSheet{background:#fff;color:#14202b;border-radius:18px;padding:26px;
+ margin:14px 0;line-height:1.65;font-size:15px}
+#reportSheet h3{color:#0b5563;margin:20px 0 8px;font-size:18px;
+ border-bottom:2px solid #0e7490;padding-bottom:5px}
+#reportSheet .rp-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+ border-bottom:3px solid #0e7490;padding-bottom:12px}
+#reportSheet .rp-title{font-size:26px;font-weight:900;color:#083344}
+#reportSheet .rp-sub{color:#52616e;font-weight:700}
+#reportSheet .rp-score{font-size:44px;font-weight:900;color:#0e7490;line-height:1}
+#reportSheet table{width:100%;border-collapse:collapse;margin:8px 0}
+#reportSheet th,#reportSheet td{border:1px solid #d7e0e7;padding:7px 9px;text-align:left}
+#reportSheet th{background:#eef6f8;color:#083344}
+#reportSheet .rp-imgs{display:flex;gap:14px;flex-wrap:wrap}
+#reportSheet .rp-imgs figure{margin:0;width:min(250px,100%)}
+#reportSheet .rp-imgs img{width:100%;border-radius:12px;border:1px solid #d7e0e7;display:block}
+#reportSheet figcaption{font-weight:800;color:#33505f;text-align:center;padding:6px}
+#reportSheet .pass{color:#15803d;font-weight:900}
+#reportSheet .limited{color:#b45309;font-weight:900}
+#reportSheet .rp-note{background:#fff7e6;border:1px solid #f0d9a8;border-radius:12px;padding:12px 14px}
+@media print{
+ body.printing-report>*{display:none!important}
+ body.printing-report #reportPrintRoot{display:block!important;position:static}
+ #reportSheet{border-radius:0;margin:0}
+}
 /* ===== video source routing: phone first, picker before local camera ===== */
 .tpi-item{border:1px solid rgba(255,233,201,.14);border-radius:14px;
  padding:12px 14px;margin:10px 0;background:rgba(255,255,255,.025)}
@@ -2416,7 +2499,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
  <h1>揮桿工作室<small>SWING STUDIO</small></h1>
  <div class="bar" aria-hidden="true"><i id="bootBar"></i></div>
  <div class="stage" id="bootStage">載入介面…</div>
- <div class="ver">版本 2026.12.17-2</div>
+ <div class="ver">版本 2026.12.17-4</div>
 </div>
 <script>
 (function(){
@@ -2478,7 +2561,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
    }
    if(!/^https?:$/.test(location.protocol))return;
    var mine=(document.querySelector('meta[name="app-version"]')||{}).content;
-   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy0yIn0K"+Date.now(),{cache:"no-store"})
+   fetch("data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4xNy00In0="+Date.now(),{cache:"no-store"})
     .then(function(r){return r.ok?r.json():null;})
     .then(function(j){
      if(!j||!j.version||j.version===mine)return;
@@ -3002,6 +3085,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       <h2>身體評估 → 個人身體紀錄（可選）</h2>
       <p>打球前可以先測姿勢、肩髖轉動、身體轉動、髖部彎曲、深蹲、單腳平衡和體前彎。每項可以用相機或影片量測，也可以自己輸入修正；來源會標示。結果會存在這台裝置，之後可以看變化。這不是醫療診斷。</p>
       <div class="src-bar"><span data-srctxt>影像來源：尚未開啟</span><button class="btn primary" type="button" data-srcopen="身體評估">開啟相機</button></div>
+      <div class="live-stage" data-live-stage="body" aria-label="即時影像窗"></div>
       <div id="bodyTests"></div>
       <div class="btnrow">
         <button class="btn primary" id="btnBodyProfile" type="button">產生身體紀錄與個人目標</button>
@@ -3010,6 +3094,42 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       <div id="bodyOut" aria-live="polite"><p>還沒有評估。先完成至少 3 項測驗，再產生紀錄。</p></div>
       <h3>② 你的揮桿目標</h3>
       <div id="targetOut"><p>完成評估後，這裡會用簡單的話說明每個目標為什麼重要，練習時也會一起參考。</p></div>
+    </div>
+
+
+    <div class="card" id="captureCard" data-uxcard="body">
+      <h2>體態擷取 → 身體篩檢（站位引導）</h2>
+      <p>照著框線站：<b style="color:var(--ink)">正面站位 → 側面站位 → TPI 篩檢逐項</b>。
+      系統即時檢查全身入鏡、置中、距離與站穩，全部對齊後<b style="color:var(--ink)">自動擷取</b>，
+      不用自己按快門。擷取方式參考市面姿勢掃描的引導流程；評估內容用下方 TPI 模組，
+      不是醫療診斷。已連手機就用手機影像（正面用正面機、側面用後方機），未連先選來源。</p>
+      <div class="src-bar"><span data-srctxt>影像來源：尚未開啟</span><button class="btn primary" type="button" data-srcopen="體態擷取">開啟相機</button></div>
+      <div class="live-stage" data-live-stage="body" aria-label="即時影像窗"></div>
+      <div class="cap-steps" id="capSteps">
+        <span data-capstep="front" class="on">1 正面站位</span>
+        <span data-capstep="side">2 側面站位</span>
+        <span data-capstep="tpi">3 TPI 篩檢</span>
+      </div>
+      <div class="cap-wrap">
+        <div class="cap-stage" aria-label="站位引導框線">
+          <video id="capVideo" playsinline muted autoplay></video>
+          <canvas id="capCanvas" width="360" height="520"></canvas>
+          <div class="cap-count" id="capCount" hidden>3</div>
+        </div>
+        <div>
+          <p id="capGuide" style="font-size:17px;font-weight:800;margin:2px 0 6px">按「開始擷取」，站到框線裡、雙腳與肩同寬、看前方。</p>
+          <ul class="cap-checks" id="capChecks"></ul>
+          <div class="cap-bar" aria-hidden="true"><i id="capBarFill"></i></div>
+          <p id="capStatus" aria-live="polite" style="margin:4px 0">尚未開始。對齊進度滿了會自動擷取 3 秒站姿。</p>
+          <div class="btnrow">
+            <button class="btn primary" id="btnCapStart" type="button">開始擷取（正面）</button>
+            <button class="btn" id="btnCapManual" type="button" disabled>手動擷取這一面</button>
+            <button class="btn" id="btnCapDemo" type="button">示範擷取流程</button>
+            <button class="btn" id="btnCapReset" type="button">重來</button>
+          </div>
+          <div id="capOut" aria-live="polite"></div>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="tpiCard" data-uxcard="body">
@@ -3029,6 +3149,19 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       </div>
       <div id="tpiOut" aria-live="polite"><p>還沒有篩檢結果。逐項量測或標記後按「產生篩檢報告」，
       會看到總覽、左右對稱、與上次比較和訓練處方清單。</p></div>
+      <h3>完整評估報告（體態＋TPI）</h3>
+      <p>合併正面／側面擷取影像與骨架、姿勢角度、TPI 14 項、雷達圖、
+      左右對稱、綜合評分與訓練處方，產出專業版面報告，可列印存 PDF 或下載圖片分享。</p>
+      <div class="grid c2">
+        <label class="f">選手姓名<input id="reportName" type="text" placeholder="例如：Huang" autocomplete="name"></label>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="btnFullReport2" type="button">產生完整評估報告</button>
+        <button class="btn" id="btnReportDemo" type="button">示範報告預覽</button>
+        <button class="btn" id="btnReportPrint" type="button">下載 PDF 報告</button>
+        <button class="btn" id="btnReportPng" type="button">下載報告圖片</button>
+      </div>
+      <div id="reportOut" aria-live="polite"></div>
     </div>
 
     <div class="card">
@@ -3065,6 +3198,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       <h2>立體動作分析</h2>
       <p id="src3d">資料來源：<span class="grade g1">一台手機推算的立體骨架</span>。兩台手機（後方＋正面）一起拍，合併後會更立體；但不能當成專業動作捕捉設備的準確度。</p>
       <div class="src-bar"><span data-srctxt>影像來源：尚未開啟</span><button class="btn primary" type="button" data-srcopen="3D 動作分析">開啟相機</button></div>
+      <div class="live-stage" data-live-stage="3d" aria-label="即時影像窗"></div>
       <canvas class="bodycv" id="canvas3dPro" width="720" height="620" style="width:min(560px,100%);touch-action:none;cursor:grab" aria-label="3D 骨架檢視器，可拖曳旋轉"></canvas>
       <div class="btnrow">
         <button class="btn" data-viewpro="front" type="button">正面</button>
@@ -3083,9 +3217,26 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
       <div class="btnrow"><button class="btn primary" id="btn3dAnalyze" type="button">計算立體數據與身體發力順序</button></div>
       <div id="out3d" aria-live="polite"><p>還沒有立體數據。分析一段揮桿後按上方按鈕；兩台手機拍的話，先在「雙機影片」匯入後方和正面兩組資料。</p></div>
       <canvas class="chart" id="kinChart" width="1000" height="260" aria-label="身體發力順序圖"></canvas>
+      <canvas class="chart" id="rotChart" width="1000" height="240" aria-label="骨盆與胸廓旋轉曲線"></canvas>
+      <div class="legend"><span><i style="background:#38bdf8"></i>骨盆旋轉</span><span><i style="background:#2dd4bf"></i>胸廓旋轉</span><span>（度，隨時間）</span></div>
       <div class="legend"><span><i style="background:#38bdf8"></i>骨盆</span><span><i style="background:#2dd4bf"></i>胸部</span><span><i style="background:#fbbf24"></i>手臂</span><span><i style="background:#fb7185"></i>手腕／手部</span></div>
       <h3>停在每個階段比較（準備／頂點／擊球／收桿）</h3>
       <div class="grid c3" id="phaseSnaps" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+
+      <details class="fold" id="calibFold">
+        <summary>雙機校正（OpenCap 式流程：站位校正 → 三角定位）</summary>
+        <p>兩台手機架好（後方＋正面、約 90°）後，先校正再揮桿：選手面對正面機、
+        雙手側平舉（T 字站姿）站穩 3 秒，系統用雙視角骨架估計兩台相機的相對角度、
+        距離比例與地面基準，之後每一格骨架用<b style="color:var(--ink)">雙視角三角定位</b>融合，
+        並顯示重投影誤差與品質分級。學的是多機動作捕捉的方法概念；
+        相機內參為假設值，精度不能當專業動作捕捉設備。</p>
+        <div class="btnrow">
+          <button class="btn primary" id="btnCalib3d" type="button">開始站位校正（3 秒）</button>
+          <button class="btn" id="btnChecker" type="button">顯示棋盤格地面基準</button>
+          <button class="btn" id="btnCalibDemo" type="button">示範校正（模擬雙機）</button>
+        </div>
+        <div id="calibOut" aria-live="polite"><p>尚未校正：雙機融合會用預設 90°／3.5 公尺推算，品質 B 級；校正後可達 A 級。單機維持估計（C 級）。</p></div>
+      </details>
       <h3>兩台手機位置（會影響立體效果）</h3>
       <div class="grid c3">
         <label class="f">兩台手機相隔角度（度）<input id="calAngle" type="number" min="30" max="150" placeholder="90"></label>
@@ -3606,6 +3757,13 @@ function fuseDualWorld(backPose,frontPose){
   if(!backPose||!frontPose||!backPose.landmarks||!frontPose.landmarks)
     return null;
   if(Math.abs(backPose.at-frontPose.at)>350)return null;
+  /* OpenCap-style: calibrated dual-view triangulation (ray intersection
+     + reprojection error). Falls back to the heuristic blend below only
+     if the triangulation module is unavailable. */
+  if(typeof triangulateDualPose==="function"){
+   var tri=triangulateDualPose(backPose,frontPose);
+   if(tri)return tri;
+  }
   var hM=(parseFloat(state.height)||170)/100;
   return frontPose.landmarks.map(function(pf,i){
     var pb=backPose.landmarks[i];
@@ -3631,14 +3789,19 @@ function update3dSourceLabel(){
   var el=$("src3d");if(!el)return;
   var n=streamingPhones().length;
   var dual=n>=2;
+  var calib=state.calib3d||null;
   var label=dual
-    ?"兩台手機即時融合的立體骨架（後方＋正面）"
-    :"一台手機推算的立體骨架（估計）";
+    ?(calib?"雙機三角定位骨架（已校正 · 品質 A）"
+           :"雙機三角定位骨架（未校正 · 品質 B）")
+    :"一台手機推算的立體骨架（估計 · 品質 C）";
   try{if(typeof pro3d!=="undefined"&&pro3d)pro3d.source=label;}catch(e){}
   var html="資料來源：<span class='grade "+(dual?"g0":"g1")+"'>"+
     esc(label)+"</span>。"+
-    (dual?"雙機影像即時融合，深度比單機可靠；仍不能當成專業動作捕捉設備的準確度。"
-         :"再連第二台手機（後方＋正面）可即時融合，3D 會更立體；單機深度是估計。");
+    (dual?(calib?"已用站位校正參數做雙視角三角定位"+
+        (calib.reprojPx!=null?"，重投影誤差約 "+fmt(calib.reprojPx,1)+" px":"")+
+        "；仍不能當成專業動作捕捉設備的準確度。"
+        :"雙視角三角定位（預設 90°／3.5 公尺）。到下方「雙機校正」做站位校正可升 A 級；仍非專業動作捕捉精度。")
+         :"再連第二台手機（後方＋正面）可三角定位融合；單機深度是估計。");
   if(el.innerHTML!==html)el.innerHTML=html;
 }
 setInterval(update3dSourceLabel,1500);
@@ -5763,26 +5926,61 @@ function measureTpi(slotKey,btn){
  var side=parts[1]||null;
  if(!item)return;
  requestVideoSource("身體篩檢 · "+item.name,function(){
-  var frames=[],secs=6;
+  /* Guided capture: wait until the body is aligned in frame (full body,
+     centred, right distance), count down, then measure. If alignment
+     never passes we still measure after 10s but flag capture quality. */
   btn.disabled=true;
-  var tick=setInterval(function(){
-   if(state.lastLandmarks)frames.push(state.lastLandmarks);
-   btn.textContent="量測中…做動作（"+secs+"）";
-  },120);
-  var count=setInterval(function(){secs--;},1000);
-  setTimeout(function(){
-   clearInterval(tick);clearInterval(count);
-   btn.disabled=false;btn.textContent="影像量測 6 秒";
-   if(frames.length<12){
-    btn.textContent="沒抓到骨架：全身入鏡再測";
-    setTimeout(function(){btn.textContent="影像量測 6 秒";},2600);
-    return;
+  var view=item.view.indexOf("側面")>=0?"side":"front";
+  var waited=0,quality=null;
+  btn.textContent="站定位：全身入鏡、置中…";
+  var alignTick=setInterval(function(){
+   waited+=250;
+   var chk=(typeof captureChecks==="function"&&state.lastLandmarks)
+    ?captureChecks(state.lastLandmarks,view):null;
+   if(chk){
+    quality=chk.score;
+    var bad=chk.list.filter(function(x){return !x.ok;})[0];
+    btn.textContent=bad?("調整："+bad.hint):"對齊了，準備開始…";
+    if(chk.allOk||waited>=10000){
+     clearInterval(alignTick);
+     if(!chk.allOk)clog("TPI "+item.name+" 對齊未完全通過仍開始量測（擷取品質 "+quality+"）");
+     startMeasure();
+    }
+   }else if(waited>=10000){
+    clearInterval(alignTick);startMeasure();
    }
-   var v=item.metric(frames,side);
-   state.tpi[slotKey]={result:item.pass(v)?"pass":"limited",
-    value:v,source:"camera-estimate",at:new Date().toISOString()};
-   renderTpiList();
-  },6200);
+  },250);
+  function startMeasure(){
+   var cd=3;
+   btn.textContent="準備…"+cd;
+   var cdTick=setInterval(function(){
+    cd--;
+    if(cd>0){btn.textContent="準備…"+cd;return;}
+    clearInterval(cdTick);capture();
+   },700);
+  }
+  function capture(){
+   var frames=[],secs=6;
+   var tick=setInterval(function(){
+    if(state.lastLandmarks)frames.push(state.lastLandmarks);
+    btn.textContent="量測中…做動作（"+secs+"）";
+   },120);
+   var count=setInterval(function(){secs--;},1000);
+   setTimeout(function(){
+    clearInterval(tick);clearInterval(count);
+    btn.disabled=false;btn.textContent="影像量測 6 秒";
+    if(frames.length<12){
+     btn.textContent="沒抓到骨架：全身入鏡再測";
+     setTimeout(function(){btn.textContent="影像量測 6 秒";},2600);
+     return;
+    }
+    var v=item.metric(frames,side);
+    state.tpi[slotKey]={result:item.pass(v)?"pass":"limited",
+     value:v,source:"camera-estimate",captureQuality:quality,
+     at:new Date().toISOString()};
+    renderTpiList();
+   },6200);
+  }
  },{onError:function(){
   btn.textContent="相機沒開：先選影像來源";
  }});
@@ -5832,8 +6030,16 @@ function buildTpiReport(demo){
  var report={at:new Date().toISOString(),pass:pass,total:keys.length,
   limited:limited,results:state.tpi,demo:!!demo};
  if(!demo)state.tpiHistory.push(report);
+ var capHtml="";
+ if(state.captureScan&&(state.captureScan.front||state.captureScan.side)){
+  var cs=state.captureScan;
+  capHtml="<h3>體態擷取（站位引導）</h3><p>"+
+   (cs.front?"正面站姿 "+cs.front.score+" 分（擷取品質 "+(cs.frontQuality==null?"—":cs.frontQuality)+"）":"正面未擷取")+
+   "；"+(cs.side?"側面站姿 "+cs.side.score+" 分（擷取品質 "+(cs.sideQuality==null?"—":cs.sideQuality)+"）":"側面未擷取")+
+   "。以下為 TPI 篩檢模組結果。</p>";
+ }
  $("tpiOut").innerHTML=
-  (demo?'<div class="note warn"><b>示範報告預覽</b>，不是你的紀錄。</div>':"")+
+  (demo?'<div class="note warn"><b>示範報告預覽</b>，不是你的紀錄。</div>':"")+capHtml+
   "<h3>篩檢總覽</h3><p>完成 "+keys.length+" 項，通過 <b>"+pass+
   "</b> 項，受限 <b>"+limited.length+"</b> 項。"+esc(compare)+"</p>"+
   (sym.length?"<h3>左右對稱</h3><ul class='cues'>"+
@@ -7022,6 +7228,8 @@ function ensureDiag(){
   '<button type="button" id="connDiagRetry">重試連接</button>'+
   '<button type="button" id="connDiagMediaTest">影像自我測試</button>'+
   '<button type="button" id="connDiagDualTest">雙機模擬測試</button>'+
+  '<button type="button" id="connDiagReconnectTest">斷線重連模擬</button>'+
+  '<button type="button" id="connDiagTriTest">雙機三角定位測試</button>'+
   '<button type="button" id="connDiagCopy">複製診斷紀錄</button>'+
   '<button type="button" id="connDiagHost">這台改當主畫面</button>'+
   '<button type="button" id="connDiagPhone">這台改當手機相機</button>'+
@@ -7092,6 +7300,20 @@ function ensureDiag(){
    "第二台沒有踢掉第一台。收回診斷看影像窗，再點一次移除。";
   clog("雙機模擬測試：兩台模擬手機加入同一場次（非真手機）");
   renderDiag();
+ });
+ $("connDiagReconnectTest").addEventListener("click",function(){
+  var msgEl=$("connDiagMsg");
+  if(typeof reconnectSelfTest!=="function"){
+   msgEl.textContent="重連模擬模組未載入。";return;}
+  msgEl.textContent=reconnectSelfTest();
+  clog("斷線重連模擬："+msgEl.textContent);renderDiag();
+ });
+ $("connDiagTriTest").addEventListener("click",function(){
+  var msgEl=$("connDiagMsg");
+  if(typeof triangulationSelfTest!=="function"){
+   msgEl.textContent="三角定位模組未載入。";return;}
+  msgEl.textContent=triangulationSelfTest();
+  clog("雙機三角定位測試："+msgEl.textContent);renderDiag();
  });
  $("connDiagCopy").addEventListener("click",function(){
   var text=diagText();
@@ -7457,6 +7679,7 @@ function hostPhoneJoined(slot,ua,source,sendFn){
  if(source&&!slot.transport)slot.transport=source;
  if(sendFn)slot.sendCtrl=sendFn;
  if(!slot.streaming)slot.phase="joined";
+ slot.holdUntil=0;slot.lastSeen=Date.now();slot.link="good";
  if(!slot.joinedAt)slot.joinedAt=Date.now();
  state.devices[slot.pos]="已連接（手機已加入，等待相機畫面"+
   (slot.ua?" · "+slot.ua:"")+"）";
@@ -7472,6 +7695,27 @@ function hostPhoneJoined(slot,ua,source,sendFn){
 }
 function hostPhoneGone(slot,why){
  if(!slot||state.phones[slot.pos]!==slot)return;
+ /* Stability: a dropped phone keeps its slot for 45s (same PIN, same
+    position). If it auto-reconnects with the same device id it resumes
+    in place; only a deliberate leave / QC mock / expired hold removes
+    it. The other phone is never touched. */
+ var deliberate=/主動離開|QC mock|hold-expired/.test(why||"");
+ if(!deliberate&&slot.did&&slot.phase!=="reconnecting"){
+  clog(posZh(slot.pos)+"手機連線中斷（"+(why||"連線關閉")+
+   "），保留"+posZh(slot.pos)+"位置 45 秒等它自動重連（PIN 不變）；另一台不受影響");
+  slot.phase="reconnecting";slot.streaming=false;slot.confirmed=false;
+  slot.stream=null;slot.holdUntil=Date.now()+45000;slot.lastSeen=Date.now();
+  state.dualPose[slot.pos]=null;
+  state.devices[slot.pos]="重連中（保留位置，等待手機自動重連）";
+  if(slot.call){try{slot.call.close();}catch(e){}slot.call=null;}
+  if(slot.mqttGuest&&typeof mqttHostRemoveGuest==="function"){
+   mqttHostRemoveGuest(slot.mqttGuest);slot.mqttGuest=null;}
+  slot.pc=null;slot.dc=null;slot.conn=null;slot.sendCtrl=null;
+  syncPhoneAggregate();renderPhoneDual();
+  renderDevices("<b>"+phoneSummaryText()+"</b>。"+posZh(slot.pos)+
+   "手機連線中斷，位置保留 45 秒，它會用同一組 PIN 自動重連，不用重新掃碼。");
+  return;
+ }
  clog(posZh(slot.pos)+"手機離開（"+(why||"連線關閉")+
   "），只移除這一台；其他手機保持連接");
  state.phones[slot.pos]=null;
@@ -7564,7 +7808,8 @@ function setDualWin(key,stream,label,waitText,isPrimary){
 function renderPhoneDual(){
  var cn=connectedPhones();
  var local=state.localPreview;
- if(!cn.length&&!local){
+ var held=phoneSlots().some(function(x){return x.phase==="reconnecting";});
+ if(!cn.length&&!held&&!local){
   if(dualEl)dualEl.hidden=true;
   clearInterval(dualTimer);dualTimer=null;
   return;
@@ -7580,7 +7825,8 @@ function renderPhoneDual(){
   state.dualLayout==="main"?"true":"false");
  var primary=effectivePrimarySlot();
  $("pdTitle").textContent=cn.length
-  ?"影像窗 · 已連接 "+cn.length+" 台":"影像窗";
+  ?"影像窗 · 已連接 "+cn.length+" 台"
+  :held?"影像窗 · 手機重連中（保留位置）":"影像窗";
  /* order: primary first in main/sub layout, back then front side-by-side */
  var order=["back","front"];
  if(state.dualLayout==="main"&&primary)
@@ -7594,10 +7840,14 @@ function renderPhoneDual(){
   var res=slot.res||(slot.media&&slot.media.res)||"";
   var label=(slot.streaming?'<i class="live-dot"></i>':"")+
    posZh(pos)+"相機"+(isPri?" · 主":"")+
-   (slot.streaming?" · 即時影像":" · 等待影像")+
-   (res?" · "+esc(res):"")+(slot.fps?" · "+slot.fps+" fps":"");
+   (slot.phase==="reconnecting"?" · 重連中（保留位置）":
+    slot.streaming?" · 即時影像":" · 等待影像")+
+   (res?" · "+esc(res):"")+(slot.fps?" · "+slot.fps+" fps":"")+
+   (typeof slotQualityHtml==="function"?slotQualityHtml(slot):"");
   setDualWin(pos,slot.stream,label,
-   posZh(pos)+"手機已加入，等待相機畫面…",isPri);
+   slot.phase==="reconnecting"
+    ?posZh(pos)+"手機連線中斷，自動重連中（PIN 不變，位置保留）…"
+    :posZh(pos)+"手機已加入，等待相機畫面…",isPri);
   wins.appendChild(wins.querySelector('[data-pdwin="'+pos+'"]'));
  });
  var localEl=wins.querySelector('[data-pdwin="local"]');
@@ -7663,8 +7913,10 @@ function renderPhoneDualLabels(){
   el.querySelector(".pd-label").innerHTML=
    (slot.streaming?'<i class="live-dot"></i>':"")+
    posZh(slot.pos)+"相機"+(isPri?" · 主":"")+
-   (slot.streaming?" · 即時影像":" · 等待影像")+
-   (res?" · "+esc(res):"")+(slot.fps?" · "+slot.fps+" fps":"");
+   (slot.phase==="reconnecting"?" · 重連中（保留位置）":
+    slot.streaming?" · 即時影像":" · 等待影像")+
+   (res?" · "+esc(res):"")+(slot.fps?" · "+slot.fps+" fps":"")+
+   (typeof slotQualityHtml==="function"?slotQualityHtml(slot):"");
  });
 }
 function dualWindowVideo(pos){
@@ -7809,6 +8061,8 @@ function mediaDiagRows(){
    rows.push([posZh(pos)+"影像軌",
     sm.remoteTrack||(slot.stream?
      trackDesc(slot.stream.getVideoTracks()[0]):"無（尚未收到）")]);
+   rows.push([posZh(pos)+"連線品質",
+    typeof slotQualityText==="function"?slotQualityText(slot):"—"]);
    rows.push([posZh(pos)+" ICE",
     (sm.ice||"—")+" / 連線 "+(sm.connState||"—")+
     (sm.cand?" · 候選 "+sm.cand:"")+
@@ -7844,19 +8098,49 @@ function collectPcStats(pc,m,isGuest,slot){
   stats.forEach(function(v){byId[v.id]=v;});
   stats.forEach(function(v){
    if(v.type==="inbound-rtp"&&v.kind==="video"){
+    var nowS=Date.now();
+    if(m._bytesAt&&nowS>m._bytesAt&&v.bytesReceived>=m.bytesIn)
+     m.bitrateKbps=Math.round((v.bytesReceived-m.bytesIn)*8/
+      ((nowS-m._bytesAt)/1000)/1000);
+    m._bytesAt=nowS;
     m.bytesIn=v.bytesReceived;m.framesIn=v.framesDecoded;
+    m.packetsLost=v.packetsLost;m.packetsReceived=v.packetsReceived;
+    if(v.packetsReceived!=null)
+     m.lossPct=Math.round(1000*(v.packetsLost||0)/
+      Math.max(1,(v.packetsLost||0)+v.packetsReceived))/10;
+    if(v.jitter!=null)m.jitterMs=Math.round(v.jitter*1000);
+    if(slot){slot.media.bitrateKbps=m.bitrateKbps;
+     slot.media.lossPct=m.lossPct;slot.media.jitterMs=m.jitterMs;}
     if(v.frameWidth){m.res=v.frameWidth+"×"+v.frameHeight;
      if(slot)slot.res=m.res;}
     if(v.framesPerSecond){m.fps=Math.round(v.framesPerSecond);
      if(slot&&!slot.fps)slot.fps=m.fps;}
    }
+   if(v.type==="remote-inbound-rtp"&&v.kind==="video"){
+    if(v.roundTripTime!=null)m.rttMs=Math.round(v.roundTripTime*1000);
+    if(v.fractionLost!=null)m.lossPct=Math.round(v.fractionLost*1000)/10;
+    if(v.jitter!=null)m.jitterMs=Math.round(v.jitter*1000);
+   }
    if(v.type==="outbound-rtp"&&v.kind==="video"){
+    var nowO=Date.now();
+    if(m._bytesOutAt&&nowO>m._bytesOutAt&&v.bytesSent>=m.bytesOut)
+     m.bitrateKbps=Math.round((v.bytesSent-m.bytesOut)*8/
+      ((nowO-m._bytesOutAt)/1000)/1000);
+    m._bytesOutAt=nowO;
     m.bytesOut=v.bytesSent;m.framesOut=v.framesEncoded;
+    m.qualityLimitation=v.qualityLimitationReason||"";
     if(v.frameWidth&&!m.res)m.res=v.frameWidth+"×"+v.frameHeight;
     if(v.framesPerSecond&&isGuest)m.fps=Math.round(v.framesPerSecond);
    }
    if(v.type==="candidate-pair"&&(v.selected||v.nominated)&&
       v.state==="succeeded"){
+    if(v.currentRoundTripTime!=null){
+     m.rttMs=Math.round(v.currentRoundTripTime*1000);
+     if(slot){slot.media.rttMs=m.rttMs;
+      if(slot.rtt==null)slot.rtt=m.rttMs;}
+    }
+    if(v.availableIncomingBitrate)
+     m.availKbps=Math.round(v.availableIncomingBitrate/1000);
     var lc=byId[v.localCandidateId],rc=byId[v.remoteCandidateId];
     if(lc||rc)m.cand=((lc&&lc.candidateType)||"?")+"→"+
      ((rc&&rc.candidateType)||"?");
@@ -8303,7 +8587,24 @@ function hostCtrlData(data,sendFn,source,ctx){
   }
  }
  if(data.type==="imu"){state.devices.imu="已連接（感測摘要）";renderDevices();}
- if(data.type==="ping"){try{sendFn({type:"pong",v:CONN_PROTO});}catch(e){}}
+ if(slot2)slot2.lastSeen=Date.now();
+ if(data.type==="pong"&&slot2){
+  slot2.lastPong=Date.now();
+  if(data.t)slot2.rtt=Math.max(0,Date.now()-data.t);
+  if(slot2.link==="unstable"){slot2.link="good";
+   clog(posZh(slot2.pos)+"手機心跳恢復（延遲 "+slot2.rtt+"ms）");}
+ }
+ if(data.type==="quality"&&slot2){
+  slot2.guestQuality=data;slot2.lastSeen=Date.now();
+  renderPhoneDualLabels();
+ }
+ if(data.type==="background"&&slot2){
+  slot2.background=!!data.hidden;
+  clog(posZh(slot2.pos)+"手機"+(data.hidden?
+   "切到背景／鎖屏，影像可能暫停，位置保留等它回來":"回到前景"));
+  renderPhoneDualLabels();
+ }
+ if(data.type==="ping"){try{sendFn({type:"pong",v:CONN_PROTO,t:data.t||0});}catch(e){}}
  return slot2||false;
 }
 function onHostStream(stream,source,slot){
@@ -8507,6 +8808,20 @@ function onHostCall(call,isAlias){
  });
 }
 $("btnHostListen").addEventListener("click",function(){startHost(0);});
+/* Screen wake lock: requested on join/stream, re-acquired whenever the
+   page returns to the foreground (the OS releases it on hide). */
+function acquireWakeLock(){
+ if(!navigator.wakeLock||document.visibilityState!=="visible")return;
+ if(state.wakeLock)return;
+ navigator.wakeLock.request("screen").then(function(lock){
+  state.wakeLock=lock;
+  lock.addEventListener("release",function(){
+   if(state.wakeLock===lock)state.wakeLock=null;
+   clog("螢幕常亮已釋放（切背景或系統回收），回前景會自動重新取得");
+  });
+  clog("螢幕常亮已取得，傳送中不會自動鎖屏");
+ }).catch(function(){});
+}
 /* ---------- guest (phone camera) ---------- */
 var guestTimers={reg:null,conn:null,ack:null,call:null,retry:null};
 function guestPos(){return state.place==="face"?"front":"back";}
@@ -8655,6 +8970,8 @@ function startGuest(attempt){
    if(state.conn.phase==="joined"||state.conn.phase==="calling"||
       state.conn.phase==="streaming"){
     state.conn.streaming=false;
+    if(typeof scheduleGuestReconnect==="function"&&
+       scheduleGuestReconnect("資料通道關閉"))return;
     failGuest(connError("closed","與主畫面的連線已中斷",
      "確認電腦畫面還開著、手機與電腦同一個 Wi-Fi 後，按重試。"),"手機");
    }
@@ -8759,6 +9076,16 @@ function applyAssignedPosition(pos,phones){
 function guestCtrlData(data){
  if(!data)return;
  var c=state.conn;
+ c.lastHostMsg=Date.now();
+ if(data.type==="ping"){
+  guestSendCtrl({type:"pong",v:CONN_PROTO,t:data.t||0,did:state.deviceInstanceId});
+  return;
+ }
+ if(data.type==="pong"){
+  c.lastPong=Date.now();
+  if(data.t)c.rtt=Math.max(0,Date.now()-data.t);
+  return;
+ }
  if(data.type==="welcome"){
   applyAssignedPosition(data.position,data.phones);
  }
@@ -8826,6 +9153,8 @@ function markGuestJoined(oldHost,transport){
   mqttGuestStop();
  }
  c.oldHost=!!oldHost;c.joinedAt=Date.now();c.mediaOk=false;
+ c.everJoined=true;c.reconnects=0;c.lastHostMsg=Date.now();
+ if(typeof acquireWakeLock==="function")acquireWakeLock();
  state.devices[pos]="已連接（已加入主畫面，等待相機畫面）";
  setPhase("joined");
  renderDevices("<b>手機已加入電腦主畫面</b>（"+(pos==="front"?"正面":"後方")+
@@ -8878,9 +9207,7 @@ function placeGuestCall(){
    }
   });
  }catch(e){}
- if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(lock){
-  state.wakeLock=lock;
- }).catch(function(){});
+ acquireWakeLock();
  clearTimeout(guestTimers.call);
  guestTimers.call=setTimeout(function(){
   if(state.conn.phase!=="calling"||state.conn.mediaOk)return;
@@ -8909,9 +9236,14 @@ function placeGuestCall(){
        host's media-ok (first frames received) */
     clog("影像 ICE 已連通，等電腦確認收到畫面");
     syncConnUi();
+   }else if(ice==="disconnected"){
+    clog("影像 ICE 暫時中斷，等 5 秒看會不會自己恢復");
+    if(typeof iceDisconnectedGrace==="function")iceDisconnectedGrace();
    }else if(ice==="failed"){
     clearTimeout(guestTimers.call);
     state.conn.streaming=false;
+    if(typeof scheduleGuestReconnect==="function"&&
+       scheduleGuestReconnect("影像 ICE failed"))return;
     state.conn.error="影像傳送被網路擋下：手機與電腦連同一個 Wi-Fi、關 VPN 後重試。";
     if(state.conn.phase==="calling"||state.conn.phase==="streaming")
      setPhase("joined");
@@ -8925,7 +9257,11 @@ function placeGuestCall(){
  call.on("close",function(){
   clog("影像通話已關閉");
   clearTimeout(guestTimers.call);
+  var wasStreaming=state.conn.phase==="streaming";
   state.conn.streaming=false;
+  if(wasStreaming&&state.call===call&&
+     typeof scheduleGuestReconnect==="function"&&
+     scheduleGuestReconnect("影像通話關閉"))return;
   if(state.conn.phase==="streaming"||state.conn.phase==="calling"){
    state.devices[pos]="已連接（已加入主畫面，等待相機畫面）";
    setPhase("joined");
@@ -9453,6 +9789,8 @@ function mqttGuestMsg(sess,payload,chan){
    if(sess.joined&&state.conn.transport&&
       state.conn.transport.indexOf("MQTT")===0){
     state.conn.streaming=false;
+    if(typeof scheduleGuestReconnect==="function"&&
+       scheduleGuestReconnect("備援資料通道關閉"))return;
     failGuest(connError("closed","與主畫面的連線已中斷",
      "確認電腦畫面還開著、手機與電腦同一個 Wi-Fi 後，按重試。"),"手機");
    }
@@ -9469,10 +9807,18 @@ function mqttGuestMsg(sess,payload,chan){
   if(s==="connected"||s==="completed"){
    /* path exists; streaming still waits for host media-ok */
    if(sess.cameraSent)clog("備援通道 ICE 已連通，等電腦確認收到畫面");
+  }else if(s==="disconnected"){
+   clog("備援通道 ICE 暫時中斷，等 5 秒看會不會自己恢復");
+   if(typeof iceDisconnectedGrace==="function")iceDisconnectedGrace();
   }else if(s==="failed"){
    clearTimeout(sess.callTimer);
    state.conn.streaming=false;
-   if(sess.joined){
+   if(sess.joined&&typeof mqttIceRestart==="function"&&mqttIceRestart(sess)){
+    clog("備援通道 ICE failed，先做 ICE restart 重新協商");
+   }else if(sess.joined&&typeof scheduleGuestReconnect==="function"&&
+       scheduleGuestReconnect("備援影像 ICE failed")){
+    return;
+   }else if(sess.joined){
     state.conn.error="影像傳送被網路擋下：手機與電腦連同一個 Wi-Fi、關 VPN 後重試。";
     if(state.conn.phase==="calling"||state.conn.phase==="streaming")
      setPhase("joined");
@@ -9574,10 +9920,7 @@ function mqttSendCamera(force){
     or host asked again: replaceTrack alone cannot revive an inactive
     m-line, renegotiate so the video actually flows */
  if(!sess.cameraInAnswer||force)mqttGuestRenegotiate(sess);
- if(navigator.wakeLock)
-  navigator.wakeLock.request("screen").then(function(lock){
-   state.wakeLock=lock;
-  }).catch(function(){});
+ acquireWakeLock();
  clearTimeout(sess.callTimer);
  sess.callTimer=setTimeout(function(){
   if(state.conn.phase!=="calling"||state.conn.mediaOk)return;
@@ -9912,6 +10255,7 @@ function render3d(){
   rows.map(function(row){return "<tr><td>"+esc(row[0])+"</td><td class='num'>"+fmt(row[1],1)+" "+esc(row[2])+"</td><td>"+srcBadge("estimate")+"</td></tr>";}).join("")+
   r.seq.map(function(s){return "<tr><td>"+esc(s.name)+"最高轉動速度</td><td class='num'>"+fmt(s.peak,0)+" 度/秒 @ "+fmt(s.peakT,2)+" 秒</td><td>"+srcBadge("estimate")+"</td></tr>";}).join("")+
   "</tbody></table></div>";
+ if(typeof render3dExtra==="function")render3dExtra(r);
  var cv=$("kinChart"),ctx=cv.getContext("2d");
  ctx.clearRect(0,0,cv.width,cv.height);
  var tMax=r.fr[r.fr.length-1].t,vMax=Math.max.apply(null,r.seq.map(function(s){return s.peak;}))*1.15||1;
@@ -16797,5 +17141,1597 @@ setInterval(function(){
 window.Course18={open:openLobby,start:startHole,state:C,holes:HOLES};
 })();
 </script>
+<script>
+/* ===== Stability + OpenCap-style 3D + guided capture (v2026.12.17-4) =====
+   Connection: heartbeat, slot-hold auto-reconnect (same PIN), ICE
+   restart/grace, adaptive bitrate, quality indicators, wake lock and
+   background/foreground recovery.
+   3D: stance calibration + dual-view triangulation with reprojection
+   error and quality grades (method concept after multi-camera motion
+   capture; no third-party assets, intrinsics are assumed, labelled).
+   Capture: alignment-guided front/side posture capture with automatic
+   capture判定, feeding the existing TPI screening module. */
+(function(){
+"use strict";
+function now(){return Date.now();}
+
+/* ---------- connection quality ---------- */
+function slotQuality(slot){
+ var m=slot.media||{};
+ var rtt=slot.rtt!=null?slot.rtt:m.rttMs;
+ var loss=m.lossPct,br=m.bitrateKbps;
+ if(slot.phase==="reconnecting")
+  return{grade:"bad",label:"重連中",rtt:rtt,loss:loss,br:br};
+ if(!slot.streaming)
+  return{grade:"wait",label:slot.background?"手機在背景":"等待影像",
+   rtt:rtt,loss:loss,br:br};
+ var score=100;
+ if(rtt!=null)score-=rtt>600?55:rtt>350?35:rtt>200?18:rtt>120?8:0;
+ if(loss!=null)score-=loss>10?55:loss>5?35:loss>2?18:loss>0.5?8:0;
+ if(slot.link==="unstable")score-=30;
+ if(slot.background)score-=25;
+ var grade=score>=80?"good":score>=55?"ok":"bad";
+ return{grade:grade,label:grade==="good"?"優":grade==="ok"?"良":"弱",
+  rtt:rtt,loss:loss,br:br,score:Math.max(0,score)};
+}
+window.slotQualityText=function(slot){
+ var q=slotQuality(slot),bits=["連線品質 "+q.label];
+ if(q.rtt!=null)bits.push("延遲 "+Math.round(q.rtt)+"ms");
+ if(q.br!=null)bits.push("碼率 "+(q.br>=1000?(q.br/1000).toFixed(1)+"Mbps":q.br+"kbps"));
+ if(q.loss!=null)bits.push("丟包 "+q.loss+"%");
+ if(slot.guestQuality&&slot.guestQuality.tierLabel)
+  bits.push("手機畫質自動："+slot.guestQuality.tierLabel);
+ if(slot.phase==="reconnecting"&&slot.holdUntil)
+  bits.push("位置保留剩 "+Math.max(0,Math.round((slot.holdUntil-now())/1000))+" 秒");
+ return bits.join(" · ");
+};
+window.slotQualityHtml=function(slot){
+ var q=slotQuality(slot);
+ var bits=[q.label];
+ if(q.rtt!=null)bits.push(Math.round(q.rtt)+"ms");
+ if(q.br!=null)bits.push(q.br>=1000?(q.br/1000).toFixed(1)+"M":q.br+"k");
+ if(q.loss!=null&&q.loss>0.5)bits.push("丟包"+q.loss+"%");
+ return ' <span class="qchip q-'+q.grade+'">'+esc(bits.join(" · "))+"</span>";
+};
+
+/* ---------- guest auto-reconnect (same PIN / position / camera) ---------- */
+var guestReconnect={timer:null,attempts:0,active:false};
+window.scheduleGuestReconnect=function(why){
+ var c=state.conn;
+ if(c.role!=="guest"||!c.everJoined)return false;
+ if(guestReconnect.active)return true;
+ if(guestReconnect.attempts>=12){
+  clog("自動重連已試 12 次仍失敗，停下來等手動重試");
+  return false;
+ }
+ guestReconnect.active=true;guestReconnect.attempts++;
+ var wait=Math.min(15000,1000*Math.pow(2,guestReconnect.attempts-1))+
+  Math.random()*500;
+ c.streaming=false;c.mediaOk=false;
+ clog("連線中斷（"+why+"），"+Math.round(wait/1000)+
+  " 秒後自動重連（第 "+guestReconnect.attempts+" 次，PIN "+c.code+
+  " 不變、位置不變、相機保持開啟，不用重新掃碼）");
+ setPhase("connecting");
+ var ph=$("uxPhStatus");
+ if(ph){ph.className="ux-status warn";
+  ph.innerHTML="<b>連線中斷，自動重連中</b>（第 "+guestReconnect.attempts+
+   " 次，PIN "+esc(c.code)+" 不變）。不用重新掃碼，手機架著就好；"+
+   "確認手機與電腦同一個 Wi-Fi。";}
+ clearTimeout(guestReconnect.timer);
+ guestReconnect.timer=setTimeout(function(){
+  guestReconnect.active=false;
+  c.transport="";c.phase="idle";c.peerPlanDone=false;c.oldHost=false;
+  try{if(typeof mqttGuestStop==="function")mqttGuestStop();}catch(e){}
+  startGuest(0); /* same code -> host reuses this phone's slot by did */
+ },wait);
+ return true;
+};
+var iceGraceTimer=null;
+window.iceDisconnectedGrace=function(){
+ clearTimeout(iceGraceTimer);
+ iceGraceTimer=setTimeout(function(){
+  var pc=(typeof activeMediaPc==="function")?activeMediaPc():null;
+  if(!pc)return;
+  var st=pc.iceConnectionState;
+  if(st==="disconnected"||st==="failed"){
+   clog("ICE 中斷 5 秒未恢復（"+st+"），啟動自動重連");
+   scheduleGuestReconnect("ICE "+st+" 未恢復");
+  }else clog("ICE 已自行恢復（"+st+"），不用重連");
+ },5000);
+};
+window.mqttIceRestart=function(sess){
+ if(!sess||!sess.pc)return false;
+ if(sess.iceRestartAt&&now()-sess.iceRestartAt<20000)return false;
+ if(!sess.clients.some(function(cl){return cl.ready;}))return false;
+ sess.iceRestartAt=now();
+ setTimeout(function(){
+  if(sess.pc&&(sess.pc.iceConnectionState==="failed"||
+     sess.pc.iceConnectionState==="disconnected")){
+   clog("ICE restart 8 秒未恢復，改走自動重連");
+   scheduleGuestReconnect("ICE restart 未恢復");
+  }
+ },8000);
+ sess.pc.createOffer({iceRestart:true}).then(function(offer){
+  return sess.pc.setLocalDescription(offer).then(function(){
+   mqttSessSend(sess,sess.base+"/h",JSON.stringify(
+    {v:3,t:"reoffer",gid:sess.gid,sdp:offer.sdp,iceRestart:true}));
+   clog("ICE restart offer 已送出（不換 PIN、不換場次）");
+  });
+ }).catch(function(e){
+  clog("ICE restart 失敗（"+e.message+"），改走自動重連");
+  scheduleGuestReconnect("ICE restart 失敗");
+ });
+ return true;
+};
+
+/* ---------- heartbeat + watchdogs ---------- */
+setInterval(function(){
+ var c=state.conn;
+ if(c.role==="host"){
+  connectedPhones().forEach(function(slot){
+   hostSendCtrl({type:"ping",v:2,t:now()},slot);
+  });
+ }
+ if(c.role==="guest"&&
+    (c.phase==="joined"||c.phase==="calling"||c.phase==="streaming")){
+  guestSendCtrl({type:"ping",v:2,t:now(),did:state.deviceInstanceId});
+  if(c.phase==="streaming")guestReconnect.attempts=0;
+ }
+},3000);
+setInterval(function(){
+ var c=state.conn,t=now();
+ if(c.role==="host"){
+  phoneSlots().forEach(function(slot){
+   if(slot.phase==="reconnecting"){
+    if(slot.holdUntil&&t>slot.holdUntil){
+     clog(posZh(slot.pos)+"手機保留位置逾時，釋放槽位");
+     hostPhoneGone(slot,"hold-expired");
+    }
+    return;
+   }
+   var silent=t-(slot.lastSeen||slot.joinedAt||t);
+   var bytes=(slot.media&&slot.media.bytesIn)||0;
+   var mediaFlowing=slot.streaming&&bytes>(slot._lastBytes||0);
+   slot._lastBytes=bytes;
+   if(silent>9000&&slot.link!=="unstable"){
+    slot.link="unstable";
+    clog(posZh(slot.pos)+"手機心跳逾時 "+Math.round(silent/1000)+
+     " 秒，標記不穩並加強探測"+(mediaFlowing?"（影像仍在流，先不中斷）":""));
+    hostSendCtrl({type:"ping",v:2,t:t},slot);
+    renderPhoneDualLabels();
+   }
+   if(silent>20000&&!mediaFlowing){
+    clog(posZh(slot.pos)+"手機心跳逾時 20 秒且影像停滯，轉入保留位置重連");
+    hostPhoneGone(slot,"心跳逾時");
+   }
+  });
+  /* signaling health: re-register a dead PeerJS peer without changing
+     the PIN; never destroy a peer that still carries a phone */
+  [state.peer,state.peerAlias].forEach(function(peer){
+   if(peer&&!peer.destroyed&&peer.disconnected){
+    clog("主畫面 signaling 已斷開，重新註冊（PIN 不變）");
+    try{peer.reconnect();}catch(e){}
+   }
+  });
+  if((!state.peer||state.peer.destroyed)&&
+     c.phase==="failed"&&
+     !connectedPhones().length&&
+     t-(c._sigRetryAt||0)>45000){
+   c._sigRetryAt=t;
+   clog("主畫面 PeerJS 通道已失效，背景重建（PIN "+c.code+" 不變）");
+   c.phase="idle";startHost(0,0);
+  }
+ }
+ if(c.role==="guest"&&c.everJoined&&
+    (c.phase==="streaming"||c.phase==="calling"||c.phase==="joined")){
+  var silentG=t-(c.lastHostMsg||c.joinedAt||t);
+  if(silentG>20000){
+   clog("主畫面心跳逾時 "+Math.round(silentG/1000)+" 秒");
+   scheduleGuestReconnect("主畫面心跳逾時");
+  }
+ }
+},2000);
+
+/* ---------- adaptive bitrate (phone sender) ---------- */
+var TIERS=[
+ {br:4500000,fps:60,scale:1,label:"高（1080p 級）"},
+ {br:2500000,fps:30,scale:1,label:"中高"},
+ {br:1200000,fps:30,scale:1.5,label:"中（降解析度保幀率）"},
+ {br:600000,fps:24,scale:2,label:"低（保連接）"},
+ {br:300000,fps:15,scale:3,label:"最低（保連接）"}];
+var tierIdx=0,goodStreak=0,lastTierChange=0;
+function applyTier(sender,why){
+ var tier=TIERS[tierIdx];
+ try{
+  var params=sender.getParameters();
+  if(!params.encodings||!params.encodings.length)params.encodings=[{}];
+  params.encodings[0].maxBitrate=tier.br;
+  params.encodings[0].maxFramerate=tier.fps;
+  params.encodings[0].scaleResolutionDownBy=tier.scale;
+  params.degradationPreference="maintain-framerate";
+  sender.setParameters(params).catch(function(){});
+ }catch(e){}
+ lastTierChange=now();
+ clog("影像碼率自適應 → "+tier.label+"（"+Math.round(tier.br/1000)+
+  "kbps · "+tier.fps+"fps · 解析度÷"+tier.scale+"）"+(why?"："+why:""));
+}
+var guestQualityEl=null;
+function renderGuestQuality(){
+ var c=state.conn;
+ if(c.role!=="guest"||!c.everJoined){
+  if(guestQualityEl)guestQualityEl.hidden=true;return;
+ }
+ if(!guestQualityEl){
+  guestQualityEl=document.createElement("div");
+  guestQualityEl.id="guestQuality";
+  guestQualityEl.setAttribute("role","status");
+  guestQualityEl.style.cssText="position:fixed;left:12px;z-index:85;"+
+   "bottom:max(calc(12px + env(safe-area-inset-bottom,0px)),calc(12px + var(--bottom-padding,0px)));"+
+   "background:rgba(10,8,5,.88);color:#ffe9c9;border:1px solid rgba(255,205,140,.5);"+
+   "border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:800;max-width:calc(100vw - 24px)";
+  document.body.appendChild(guestQualityEl);
+ }
+ var m=c.media||{},bits=[];
+ bits.push(c.phase==="streaming"?"傳送中":
+  c.phase==="connecting"?"重連中":"已加入");
+ if(c.rtt!=null)bits.push("延遲 "+Math.round(c.rtt)+"ms");
+ if(m.bitrateKbps!=null)bits.push(m.bitrateKbps>=1000?
+  (m.bitrateKbps/1000).toFixed(1)+"Mbps":m.bitrateKbps+"kbps");
+ if(m.lossPct!=null&&m.lossPct>0.5)bits.push("丟包 "+m.lossPct+"%");
+ bits.push("畫質自動："+TIERS[tierIdx].label);
+ guestQualityEl.textContent=bits.join(" · ");
+ guestQualityEl.hidden=false;
+}
+setInterval(function(){
+ renderGuestQuality();
+ var c=state.conn;
+ if(c.role!=="guest")return;
+ if(c.phase!=="streaming"&&c.phase!=="calling")return;
+ var pc=(typeof activeMediaPc==="function")?activeMediaPc():null;
+ if(!pc||!pc.getSenders)return;
+ var sender=pc.getSenders().filter(function(x){
+  return x.track&&x.track.kind==="video";})[0];
+ if(!sender)return;
+ var m=c.media||{};
+ /* fresh call after reconnect resets sender params: re-apply tier */
+ try{
+  var cur=sender.getParameters();
+  var curBr=cur.encodings&&cur.encodings[0]&&cur.encodings[0].maxBitrate;
+  if(tierIdx>0&&curBr!==TIERS[tierIdx].br)applyTier(sender,"重連後恢復碼率等級");
+ }catch(e){}
+ var loss=m.lossPct,rtt=(c.rtt!=null?c.rtt:m.rttMs);
+ var limited=m.qualityLimitation==="bandwidth";
+ var veryBad=(loss!=null&&loss>12)||(rtt!=null&&rtt>800);
+ var bad=veryBad||(loss!=null&&loss>5)||(rtt!=null&&rtt>450)||limited;
+ var good=(loss==null||loss<2)&&(rtt==null||rtt<250)&&!limited;
+ if(bad&&tierIdx<TIERS.length-1&&now()-lastTierChange>3000){
+  tierIdx=Math.min(TIERS.length-1,tierIdx+(veryBad?2:1));
+  goodStreak=0;
+  applyTier(sender,"網路變差（延遲 "+(rtt==null?"—":Math.round(rtt))+
+   "ms，丟包 "+(loss==null?"—":loss)+"%"+(limited?"，頻寬受限":"")+
+   "），先降碼率保連接");
+ }else if(good&&tierIdx>0){
+  if(++goodStreak>=3&&now()-lastTierChange>6000){
+   tierIdx--;goodStreak=0;
+   applyTier(sender,"網路恢復，逐步升回畫質");
+  }
+ }else goodStreak=0;
+ guestSendCtrl({type:"quality",v:2,tier:tierIdx,
+  tierLabel:TIERS[tierIdx].label,bitrateKbps:m.bitrateKbps||null,
+  rtt:rtt==null?null:Math.round(rtt),lossPct:loss,
+  did:state.deviceInstanceId});
+},2000);
+
+/* ---------- background / foreground / network changes ---------- */
+document.addEventListener("visibilitychange",function(){
+ var c=state.conn,hidden=document.visibilityState!=="visible";
+ if(c.role==="guest"&&c.everJoined)
+  guestSendCtrl({type:"background",v:2,hidden:hidden,
+   did:state.deviceInstanceId});
+ if(hidden){
+  clog("頁面切到背景：連接保留，回前景自動恢復（螢幕常亮會重新取得）");
+  return;
+ }
+ clog("頁面回到前景：恢復螢幕常亮並檢查連接");
+ if(typeof acquireWakeLock==="function")acquireWakeLock();
+ if(c.role==="guest"&&c.everJoined){
+  guestSendCtrl({type:"ping",v:2,t:now(),did:state.deviceInstanceId});
+  var tr=state.stream&&state.stream.getVideoTracks()[0];
+  if(tr&&tr.readyState==="ended"){
+   clog("相機軌在背景被系統回收，重新開啟相機");
+   startCamera({explicit:true,portrait:true});
+  }else if(c.phase==="failed"){
+   scheduleGuestReconnect("回前景時連接已失敗");
+  }else if(c.phase==="joined"&&state.stream){
+   placeGuestCall();
+  }
+ }
+});
+window.addEventListener("offline",function(){
+ clog("裝置網路離線：保留場次，網路回來自動重連");
+ var ph=$("uxPhStatus");
+ if(ph&&state.conn.role==="guest"){ph.className="ux-status warn";
+  ph.innerHTML="<b>網路離線。</b>場次保留中，網路回來會用同一組 PIN 自動重連。";}
+});
+window.addEventListener("online",function(){
+ clog("裝置網路恢復");
+ var c=state.conn;
+ if(c.role==="guest"&&c.everJoined&&c.phase!=="streaming"){
+  guestReconnect.attempts=0;
+  scheduleGuestReconnect("網路恢復");
+ }
+ if(c.role==="host"&&(c.phase==="failed"||c.phase==="waiting")&&
+    !connectedPhones().length){
+  c.phase="idle";startHost(0,0);
+ }
+});
+
+/* ---------- dual-view triangulation (OpenCap-style method) ---------- */
+function vsub(a,b){return[a[0]-b[0],a[1]-b[1],a[2]-b[2]];}
+function vdot(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
+function vcross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],
+ a[0]*b[1]-a[1]*b[0]];}
+function vnorm(a){var m=Math.hypot(a[0],a[1],a[2])||1;
+ return[a[0]/m,a[1]/m,a[2]/m];}
+function camModel(pos,override){
+ var calib=state.calib3d||{};
+ var o=override||{};
+ var angleDeg=o.angleDeg!=null?o.angleDeg:
+  (calib.angleDeg!=null?calib.angleDeg:
+   (parseFloat(($("calAngle")||{}).value)||90));
+ var dist=o.dist!=null?o.dist:
+  (pos==="front"?(calib.distFront||calib.dist):
+                 (calib.distBack||calib.dist))||
+  parseFloat(($("calDist")||{}).value)||3.5;
+ var camH=o.camH!=null?o.camH:
+  (calib.camH!=null?calib.camH:
+   (parseFloat(($("calCamH")||{}).value)||1.0));
+ var aspect=o.aspect||0;
+ if(!aspect){
+  var slot=state.phones&&state.phones[pos];
+  aspect=9/16;
+  if(slot&&slot.res){var mm=String(slot.res).split("×");
+   if(mm[1]&&+mm[1])aspect=+mm[0]/+mm[1];}
+ }
+ /* azimuth: front camera on +Z looking at player; back camera rotated
+    by the inter-camera angle toward -X (90° = down-the-line side view).
+    World: X right in front view, Y down, Z toward front camera. */
+ var phi=(pos==="front"?0:angleDeg)*Math.PI/180;
+ var C=[-Math.sin(phi)*dist,-camH,Math.cos(phi)*dist];
+ var F=vnorm(vsub([0,-camH,0],C)); /* level camera, aimed at player */
+ var D=[0,1,0];                    /* image-down in world */
+ var R=vnorm(vcross(F,D));
+ var f=0.5/Math.tan(31*Math.PI/180); /* assumed 62° vertical FOV */
+ return{C:C,F:F,D:D,R:R,f:f,aspect:aspect,dist:dist,camH:camH,
+  angleDeg:angleDeg};
+}
+function camRay(cam,lm){
+ var xn=(lm.x-0.5)*cam.aspect,yn=(lm.y-0.5);
+ return vnorm([
+  cam.R[0]*xn+cam.D[0]*yn+cam.F[0]*cam.f,
+  cam.R[1]*xn+cam.D[1]*yn+cam.F[1]*cam.f,
+  cam.R[2]*xn+cam.D[2]*yn+cam.F[2]*cam.f]);
+}
+function projectLm(cam,P){
+ var v=vsub(P,cam.C),z=vdot(v,cam.F);
+ if(z<=0.05)return null;
+ return{x:cam.f*vdot(v,cam.R)/z/cam.aspect+0.5,
+  y:cam.f*vdot(v,cam.D)/z+0.5};
+}
+function triangulatePoint(camA,lmA,camB,lmB){
+ var dA=camRay(camA,lmA),dB=camRay(camB,lmB);
+ var w0=vsub(camA.C,camB.C);
+ var a=vdot(dA,dA),b=vdot(dA,dB),cc=vdot(dB,dB);
+ var d=vdot(dA,w0),e=vdot(dB,w0),den=a*cc-b*b;
+ var s,t;
+ if(Math.abs(den)<1e-9){s=0;t=e/cc;}
+ else{s=(b*e-cc*d)/den;t=(a*e-b*d)/den;}
+ var pA=[camA.C[0]+dA[0]*s,camA.C[1]+dA[1]*s,camA.C[2]+dA[2]*s];
+ var pB=[camB.C[0]+dB[0]*t,camB.C[1]+dB[1]*t,camB.C[2]+dB[2]*t];
+ var P=[(pA[0]+pB[0])/2,(pA[1]+pB[1])/2,(pA[2]+pB[2])/2];
+ var gap=Math.hypot(pA[0]-pB[0],pA[1]-pB[1],pA[2]-pB[2]);
+ var prA=projectLm(camA,P),prB=projectLm(camB,P);
+ var errPx=0,n=0;
+ [[prA,lmA,camA],[prB,lmB,camB]].forEach(function(x){
+  if(!x[0])return;
+  errPx+=Math.hypot((x[0].x-x[1].x)*x[2].aspect,x[0].y-x[1].y)*720;n++;
+ });
+ return{P:P,gap:gap,reprojPx:n?errPx/n:null};
+}
+window.triangulateDualPose=function(backPose,frontPose,override){
+ if(!backPose||!frontPose||!backPose.landmarks||!frontPose.landmarks)
+  return null;
+ var camF=camModel("front",override),camB=camModel("back",override);
+ var calib=state.calib3d||{};
+ var scale=(override&&override.scale)||calib.scale||1;
+ var hM=(parseFloat(state.height)||170)/100;
+ var hipH=0.53*hM;
+ var errSum=0,errN=0,gapSum=0;
+ var world=frontPose.landmarks.map(function(pf,i){
+  var pb=backPose.landmarks[i];
+  var r=triangulatePoint(camF,pf,camB,pb);
+  if(r.reprojPx!=null){errSum+=r.reprojPx;errN++;}
+  gapSum+=r.gap;
+  return{x:r.P[0]*scale,y:r.P[1]*scale+hipH,z:r.P[2]*scale,
+   visibility:Math.min(pf.visibility==null?1:pf.visibility,
+    pb.visibility==null?1:pb.visibility)};
+ });
+ state.lastTri={reprojPx:errN?errSum/errN:null,
+  rayGapCm:gapSum/33*100,at:now(),
+  grade:state.calib3d?"A":"B"};
+ return world;
+};
+function projectWorldToLm(cam,P){
+ var pr=projectLm(cam,P);
+ return pr?{x:pr.x,y:pr.y,z:0,visibility:0.95}:null;
+}
+window.triangulationSelfTest=function(){
+ /* synthetic known skeleton -> project into both cameras -> triangulate */
+ var camF=camModel("front",{angleDeg:90,dist:3.5,camH:1.0,aspect:9/16});
+ var camB=camModel("back",{angleDeg:90,dist:3.5,camH:1.0,aspect:9/16});
+ var pts=[];
+ for(var i=0;i<33;i++){
+  var a=i/33*Math.PI*2;
+  pts.push([Math.sin(a)*0.35,-0.2-(i%9)*0.11,Math.cos(a)*0.22]);
+ }
+ var front=pts.map(function(P){return projectWorldToLm(camF,P);});
+ var back=pts.map(function(P){return projectWorldToLm(camB,P);});
+ var world=window.triangulateDualPose(
+  {landmarks:back,at:now()},{landmarks:front,at:now()},
+  {angleDeg:90,dist:3.5,camH:1.0,aspect:9/16,scale:1});
+ var hM=(parseFloat(state.height)||170)/100,hipH=0.53*hM,err=0;
+ world.forEach(function(w,i){
+  err+=Math.hypot(w.x-pts[i][0],w.y-hipH-pts[i][1],w.z-pts[i][2]);
+ });
+ err=err/33*100;
+ var pass=err<2;
+ return (pass?"通過":"未通過")+"：合成骨架投影到雙機再三角定位，"+
+  "平均誤差 "+err.toFixed(2)+" cm（門檻 2 cm），重投影誤差 "+
+  (state.lastTri&&state.lastTri.reprojPx!=null?
+   state.lastTri.reprojPx.toFixed(1):"—")+
+  " px。這是演算法自我測試，不是真機精度。";
+};
+window.reconnectSelfTest=function(){
+ if(connectedPhones().length)
+  return "已有真手機連接，不跑模擬（避免干擾）。先讓手機離開再測。";
+ var prevRole=state.conn.role,prevCode=state.conn.code;
+ if(state.conn.role!=="guest")state.conn.role="host";
+ if(!state.conn.code)state.conn.code=state.session||"MV-TEST";
+ var codeBefore=state.conn.code;
+ var did="mock-reconnect-"+Math.random().toString(36).slice(2,8);
+ var did2="mock-other-"+Math.random().toString(36).slice(2,8);
+ function hello(d,pos){
+  return hostCtrlData({type:"hello",v:2,position:pos,did:d,
+   ua:"QC mock",camera:"on"},function(){},"QC mock",{did:d});
+ }
+ var slot=hello(did,"back");
+ var other=hello(did2,"front");
+ if(!slot||!other)return "未通過：模擬手機加入失敗。";
+ var posBefore=slot.pos;
+ hostPhoneGone(slot,"資料通道關閉"); /* simulate drop */
+ var held=state.phones[posBefore]===slot&&slot.phase==="reconnecting";
+ var otherOk=state.phones[other.pos]===other&&other.phase!=="reconnecting";
+ var rejoined=hello(did,"back");     /* auto-reconnect, same did/PIN */
+ var sameSlot=rejoined===slot&&slot.pos===posBefore&&
+  slot.phase==="joined";
+ var pinSame=state.conn.code===codeBefore;
+ hostPhoneGone(slot,"QC mock 離開");
+ hostPhoneGone(other,"QC mock 離開");
+ if(prevRole!=="host")state.conn.role=prevRole;
+ syncPhoneAggregate();
+ var pass=held&&otherOk&&sameSlot&&pinSame;
+ return (pass?"通過":"未通過")+"：斷線後槽位保留="+(held?"是":"否")+
+  "，另一台不受影響="+(otherOk?"是":"否")+
+  "，同裝置重連回原位置="+(sameSlot?"是":"否")+
+  "，PIN 不變="+(pinSame?"是":"否")+"（"+codeBefore+"）。"+
+  "這是流程模擬，真手機斷線重連仍需實測。";
+};
+
+/* ---------- stance calibration ---------- */
+function medianLm(samples){
+ var out=[];
+ for(var i=0;i<33;i++){
+  out.push({x:median(samples.map(function(l){return l[i].x;})),
+   y:median(samples.map(function(l){return l[i].y;})),
+   z:0,visibility:0.95});
+ }
+ return out;
+}
+function estimateCalibration(frontLm,backLm,baseDist){
+ var wf=Math.abs(frontLm[11].x-frontLm[12].x);
+ var wb=Math.abs(backLm[11].x-backLm[12].x);
+ var ratio=wf>0.01?clamp(wb/wf,0,1):0;
+ /* T-pose facing front camera: shoulder width in side view grows as
+    the back camera deviates from a true side angle */
+ var angleDeg=clamp(90-Math.asin(ratio)*180/Math.PI,45,110);
+ var hF=Math.abs(frontLm[27].y-frontLm[0].y);
+ var hB=Math.abs(backLm[27].y-backLm[0].y);
+ var distFront=baseDist,distBack=baseDist;
+ if(hF>0.1&&hB>0.1){
+  distBack=clamp(baseDist*hF/hB,1.2,8);
+ }
+ var calib={angleDeg:Math.round(angleDeg*10)/10,
+  dist:baseDist,distFront:Math.round(distFront*100)/100,
+  distBack:Math.round(distBack*100)/100,
+  camH:parseFloat(($("calCamH")||{}).value)||1.0,
+  at:new Date().toISOString()};
+ var prev=state.calib3d;state.calib3d=calib;
+ var world=window.triangulateDualPose(
+  {landmarks:backLm,at:now()},{landmarks:frontLm,at:now()});
+ var hM=(parseFloat(state.height)||170)/100;
+ if(world){
+  var hipY=(world[23].y+world[24].y)/2;
+  var ankY=(world[27].y+world[28].y)/2;
+  var measured=Math.abs(ankY-hipY);
+  if(measured>0.3)
+   calib.scale=Math.round(clamp(0.53*hM/measured,0.7,1.4)*1000)/1000;
+  calib.reprojPx=state.lastTri?state.lastTri.reprojPx:null;
+  calib.rayGapCm=state.lastTri?state.lastTri.rayGapCm:null;
+ }
+ calib.grade=(calib.reprojPx!=null&&calib.reprojPx<14)?"A":"B";
+ state.calib3d=calib;
+ return calib;
+}
+function renderCalib(calib,demo){
+ var el=$("calibOut");if(!el)return;
+ el.innerHTML=(demo?'<div class="note warn"><b>示範校正（模擬雙機）</b>，不是真機校正結果。</div>':"")+
+  '<div class="calib-grid">'+
+  "<div><span>兩機相對角度（估計）</span><b>"+fmt(calib.angleDeg,1)+"°</b></div>"+
+  "<div><span>正面機距離</span><b>"+fmt(calib.distFront,2)+" m</b></div>"+
+  "<div><span>後方機距離</span><b>"+fmt(calib.distBack,2)+" m</b></div>"+
+  "<div><span>重投影誤差</span><b>"+
+   (calib.reprojPx==null?"—":fmt(calib.reprojPx,1)+" px")+"</b></div>"+
+  "<div><span>雙視線間距</span><b>"+
+   (calib.rayGapCm==null?"—":fmt(calib.rayGapCm,1)+" cm")+"</b></div>"+
+  "<div><span>3D 品質分級</span><b>"+calib.grade+" 級</b></div></div>"+
+  "<p>之後雙機骨架用這組參數三角定位（單機仍是估計 C 級）。"+
+  "相機內參為假設值、距離以輸入值為基準，精度不能當專業動作捕捉設備；"+
+  "手機移動位置後請重新校正。</p>";
+ if($("calAngle"))$("calAngle").value=Math.round(calib.angleDeg);
+ if($("calDist"))$("calDist").value=calib.dist;
+ if(typeof update3dSourceLabel==="function")update3dSourceLabel();
+}
+function runStanceCalibration(){
+ var el=$("calibOut"),btn=$("btnCalib3d");
+ if(streamingPhones().length<2){
+  el.innerHTML='<div class="note warn"><b>需要兩台手機同時傳送</b>（後方＋正面）才能校正。'+
+   "先掃 QR 連第二台；或按「示範校正」先看流程。</div>";
+  return;
+ }
+ btn.disabled=true;
+ var frontSamples=[],backSamples=[],secs=3;
+ el.innerHTML="<p><b>校正中：</b>面對正面機、雙手側平舉（T 字）、站穩不動…</p>";
+ var tick=setInterval(function(){
+  var f=state.dualPose.front,b=state.dualPose.back;
+  if(f&&now()-f.at<600)frontSamples.push(f.landmarks);
+  if(b&&now()-b.at<600)backSamples.push(b.landmarks);
+  btn.textContent="校正中…站穩（"+secs+"）";
+ },150);
+ var count=setInterval(function(){secs--;},1000);
+ setTimeout(function(){
+  clearInterval(tick);clearInterval(count);
+  btn.disabled=false;btn.textContent="開始站位校正（3 秒）";
+  if(frontSamples.length<6||backSamples.length<6){
+   el.innerHTML='<div class="note warn">雙視角骨架不足（正面 '+
+    frontSamples.length+" 格、後方 "+backSamples.length+
+    " 格）。確認兩台都拍到全身、光線足夠，再校正一次。</div>";
+   return;
+  }
+  var baseDist=parseFloat(($("calDist")||{}).value)||3.5;
+  var calib=estimateCalibration(medianLm(frontSamples),
+   medianLm(backSamples),baseDist);
+  clog("雙機站位校正完成：角度 "+calib.angleDeg+"°，重投影 "+
+   (calib.reprojPx==null?"—":calib.reprojPx.toFixed(1)+"px")+
+   "，品質 "+calib.grade);
+  renderCalib(calib,false);
+ },3400);
+}
+function demoCalibration(){
+ /* synthetic T-pose projected from a known 84° / 3.2m setup */
+ var hM=(parseFloat(state.height)||170)/100,hipH=0.53*hM;
+ var lm=synthLandmarks({shRot:0,hipRot:0,handX:0.5,handY:0.34,lean:0});
+ lm[15]={x:0.18,y:0.34,z:0,visibility:.95};
+ lm[16]={x:0.82,y:0.34,z:0,visibility:.95};
+ lm[13]={x:0.29,y:0.34,z:0,visibility:.95};
+ lm[14]={x:0.71,y:0.34,z:0,visibility:.95};
+ var world=lm.map(function(p){
+  return[(p.x-0.5)*hM*1.15,(p.y-0.55)*hM*1.15,(p.z||0)*hM];
+ });
+ var camF=camModel("front",{angleDeg:84,dist:3.2,camH:1.0,aspect:9/16});
+ var camB=camModel("back",{angleDeg:84,dist:3.2,camH:1.0,aspect:9/16});
+ var front=world.map(function(P){
+  return projectWorldToLm(camF,[P[0],P[1]-hipH,P[2]]);});
+ var back=world.map(function(P){
+  return projectWorldToLm(camB,[P[0],P[1]-hipH,P[2]]);});
+ var calib=estimateCalibration(front,back,3.2);
+ renderCalib(calib,true);
+ clog("示範校正完成（模擬 84° 架設，估計 "+calib.angleDeg+"°）");
+}
+var checkerEl=null;
+function openChecker(){
+ if(!checkerEl){
+  checkerEl=document.createElement("div");
+  checkerEl.id="checkerWrap";
+  checkerEl.innerHTML='<div class="ck-head"><b>棋盤格地面基準</b>'+
+   "<span>把這台螢幕（或列印的棋盤格）平放在選手腳下中心，兩台手機都拍得到；"+
+   "站位校正時以格線中心對齊站位中心。參數由站位姿勢估計，非棋盤格內參標定。</span>"+
+   '<button type="button" class="btn" id="checkerClose">收回</button></div>'+
+   '<canvas id="checkerCv" width="1200" height="800"></canvas>';
+  document.body.appendChild(checkerEl);
+  $("checkerClose").addEventListener("click",function(){
+   checkerEl.classList.remove("open");
+   if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
+  });
+ }
+ checkerEl.classList.add("open");
+ var cv=$("checkerCv"),ctx=cv.getContext("2d");
+ var cols=9,rows=6,cw=cv.width/cols,ch=cv.height/rows;
+ for(var y=0;y<rows;y++)for(var x=0;x<cols;x++){
+  ctx.fillStyle=(x+y)%2?"#000":"#fff";
+  ctx.fillRect(x*cw,y*ch,cw,ch);
+ }
+ ctx.strokeStyle="#e11d48";ctx.lineWidth=6;
+ ctx.beginPath();
+ ctx.moveTo(cv.width/2-40,cv.height/2);ctx.lineTo(cv.width/2+40,cv.height/2);
+ ctx.moveTo(cv.width/2,cv.height/2-40);ctx.lineTo(cv.width/2,cv.height/2+40);
+ ctx.stroke();
+}
+if($("btnCalib3d"))$("btnCalib3d").addEventListener("click",runStanceCalibration);
+if($("btnCalibDemo"))$("btnCalibDemo").addEventListener("click",demoCalibration);
+if($("btnChecker"))$("btnChecker").addEventListener("click",openChecker);
+
+/* ---------- 3-plane joint angles + rotation curves ---------- */
+function angle3d(a,b,c){
+ var v1=vsub([a.x,a.y,a.z||0],[b.x,b.y,b.z||0]);
+ var v2=vsub([c.x,c.y,c.z||0],[b.x,b.y,b.z||0]);
+ var m1=Math.hypot(v1[0],v1[1],v1[2]),m2=Math.hypot(v2[0],v2[1],v2[2]);
+ if(!m1||!m2)return null;
+ return Math.acos(clamp(vdot(v1,v2)/(m1*m2),-1,1))*180/Math.PI;
+}
+function segFrame(w,l,r){
+ var a=vnorm([w[r].x-w[l].x,w[r].y-w[l].y,(w[r].z||0)-(w[l].z||0)]);
+ return{rotation:Math.atan2(a[2],a[0])*180/Math.PI,
+  tilt:Math.asin(clamp(a[1],-1,1))*180/Math.PI};
+}
+window.render3dExtra=function(r){
+ if(!r||!r.fr)return;
+ var fr=r.fr;
+ var pelvis=fr.map(function(f){return segFrame(f.world,23,24);});
+ var thorax=fr.map(function(f){return segFrame(f.world,11,12);});
+ var trunk=fr.map(function(f){
+  var hip={x:(f.world[23].x+f.world[24].x)/2,
+   y:(f.world[23].y+f.world[24].y)/2,z:((f.world[23].z||0)+(f.world[24].z||0))/2};
+  var sh={x:(f.world[11].x+f.world[12].x)/2,
+   y:(f.world[11].y+f.world[12].y)/2,z:((f.world[11].z||0)+(f.world[12].z||0))/2};
+  var v=vnorm([sh.x-hip.x,sh.y-hip.y,sh.z-hip.z]);
+  return{flexion:Math.atan2(v[2],-v[1])*180/Math.PI,
+   lateral:Math.atan2(v[0],-v[1])*180/Math.PI};
+ });
+ function rng(arr,k){var v=arr.map(function(x){return x[k];});
+  return Math.max.apply(null,v)-Math.min.apply(null,v);}
+ function unwrap(arr,k){
+  var out=[],off=0;
+  arr.forEach(function(x,i){
+   if(i&&x[k]-arr[i-1][k]>180)off-=360;
+   if(i&&x[k]-arr[i-1][k]<-180)off+=360;
+   out.push(x[k]+off);
+  });
+  return out;
+ }
+ var pelRot=unwrap(pelvis,"rotation"),thoRot=unwrap(thorax,"rotation");
+ function rngArr(v){return Math.max.apply(null,v)-Math.min.apply(null,v);}
+ var dual=streamingPhones().length>=2||!!pro3d.fused;
+ var grade=dual?(state.calib3d?"A（雙機三角定位·已校正）":
+  "B（雙機三角定位·未校正）"):"C（單機估計）";
+ var badge=dual&&state.calib3d?srcBadge("measured"):srcBadge("estimate");
+ var rows=[
+  ["骨盆旋轉範圍（水平面）",rngArr(pelRot),"°"],
+  ["骨盆側傾範圍（額狀面）",rng(pelvis,"tilt"),"°"],
+  ["胸廓旋轉範圍（水平面）",rngArr(thoRot),"°"],
+  ["胸廓側傾範圍（額狀面）",rng(thorax,"tilt"),"°"],
+  ["軀幹前傾範圍（矢狀面）",rng(trunk,"flexion"),"°"],
+  ["軀幹側彎範圍（額狀面）",rng(trunk,"lateral"),"°"],
+  ["肩髖分離角最大",Math.max.apply(null,fr.map(function(f,i){
+    return Math.abs(thoRot[i]-pelRot[i]);})),"°"]];
+ /* joint angles at impact (or mid-swing) */
+ var g=state.golf||null,idx=Math.floor(fr.length/2),phaseName="中段";
+ if(g&&g.phases&&g.phases.impact!=null){
+  var bd=1e9;
+  fr.forEach(function(f,i){var d=Math.abs(f.t-g.phases.impact);
+   if(d<bd){bd=d;idx=i;}});
+  phaseName="擊球";
+ }
+ var w=fr[idx].world;
+ [["左髖",11,23,25],["右髖",12,24,26],["左膝",23,25,27],["右膝",24,26,28],
+  ["左肩",13,11,23],["右肩",14,12,24],["左肘",11,13,15],["右肘",12,14,16],
+  ["左踝",25,27,31],["右踝",26,28,32]].forEach(function(j){
+  var v=angle3d(w[j[1]],w[j[2]],w[j[3]]);
+  if(v!=null)rows.push([phaseName+"時"+j[0]+"關節角（3D）",v,"°"]);
+ });
+ var out=$("out3d");
+ if(out){
+  out.insertAdjacentHTML("beforeend",
+   "<h3>三平面角度與關節角 · 品質 "+esc(grade)+"</h3>"+
+   (state.lastTri&&state.lastTri.reprojPx!=null?
+    "<p>最近一格三角定位重投影誤差約 "+fmt(state.lastTri.reprojPx,1)+
+    " px，雙視線間距約 "+fmt(state.lastTri.rayGapCm,1)+" cm。</p>":"")+
+   '<div class="tblwrap"><table><thead><tr><th>項目</th>'+
+   '<th class="num">數值</th><th>來源</th></tr></thead><tbody>'+
+   rows.map(function(row){
+    return "<tr><td>"+esc(row[0])+"</td><td class='num'>"+
+     fmt(row[1],1)+" "+esc(row[2])+"</td><td>"+badge+"</td></tr>";
+   }).join("")+"</tbody></table></div>");
+ }
+ var cv=$("rotChart");
+ if(cv){
+  var ctx=cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  var tMax=Math.max(fr[fr.length-1].t,0.1);
+  var all=pelRot.concat(thoRot);
+  var vMin=Math.min.apply(null,all),vMax=Math.max.apply(null,all);
+  var pad=Math.max(5,(vMax-vMin)*0.15);
+  drawSeries(ctx,cv.width,cv.height,[
+   {color:"#38bdf8",pts:pelRot.map(function(v,i){return[fr[i].t,v];})},
+   {color:"#2dd4bf",pts:thoRot.map(function(v,i){return[fr[i].t,v];})}
+  ],tMax,vMin-pad,vMax+pad);
+ }
+};
+
+/* ---------- guided posture capture (front -> side -> TPI) ---------- */
+window.captureChecks=function(lm,view,prevLm){
+ if(!lm)return null;
+ var hipX=(lm[23].x+lm[24].x)/2;
+ var headY=Math.min(lm[0].y,lm[7].y,lm[8].y);
+ var ankY=Math.max(lm[27].y,lm[28].y);
+ var bodyH=ankY-headY;
+ var shW=Math.abs(lm[11].x-lm[12].x);
+ var vis=0;lm.forEach(function(p){vis+=p.visibility==null?1:p.visibility;});
+ vis/=33;
+ var jitter=0;
+ if(prevLm)lm.forEach(function(p,i){
+  jitter+=Math.hypot(p.x-prevLm[i].x,p.y-prevLm[i].y);});
+ jitter=prevLm?jitter/33:0;
+ var list=[
+  {key:"full",label:"全身入鏡（頭到腳）",
+   ok:headY>0.02&&ankY<0.98&&lm[27].y<0.99&&lm[28].y<0.99,
+   hint:"退後一點，頭和腳都要進框"},
+  {key:"center",label:"站在框線中央",
+   ok:hipX>0.36&&hipX<0.64,hint:hipX<=0.36?"往右移一點":"往左移一點"},
+  {key:"dist",label:"距離剛好（全身佔框高 55–92%）",
+   ok:bodyH>=0.55&&bodyH<=0.92,
+   hint:bodyH<0.55?"走近一點":"退後一點"},
+  view==="front"
+   ?{key:"facing",label:"面對鏡頭（雙肩展開）",ok:shW>0.13,
+     hint:"轉正面對鏡頭，雙肩放鬆"}
+   :{key:"facing",label:"側對鏡頭（雙肩重疊）",ok:shW<0.11,
+     hint:"轉 90° 側對鏡頭"},
+  {key:"still",label:"站穩不動",ok:!prevLm||jitter<0.006,
+   hint:"站穩，雙腳踩實看前方"},
+  {key:"vis",label:"骨架辨識清楚（光線足夠）",ok:vis>0.55,
+   hint:"光線太暗或遮擋，換亮一點的位置"}];
+ var okN=list.filter(function(x){return x.ok;}).length;
+ return{list:list,allOk:okN===list.length,
+  score:Math.round(okN/list.length*100),bodyH:bodyH,hipX:hipX};
+};
+var cap={step:"front",running:false,timer:null,stableSince:0,
+ prevLm:null,samples:[],demo:false,demoLm:null,quality:null};
+state.captureScan=state.captureScan||{front:null,side:null};
+function capLandmarks(){
+ if(cap.demo)return cap.demoLm;
+ /* front step prefers the front phone, side step the back (DTL) phone */
+ var pos=cap.step==="front"?"front":"back";
+ var dp=state.dualPose&&state.dualPose[pos];
+ if(dp&&now()-dp.at<800)return dp.landmarks;
+ return state.lastLandmarks;
+}
+function drawCapGuide(lm,chk){
+ var cv=$("capCanvas");if(!cv)return;
+ var ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+ ctx.clearRect(0,0,W,H);
+ var vid=$("capVideo"),hasVid=vid&&vid.srcObject&&vid.videoWidth;
+ if(!hasVid){ctx.fillStyle="#0a141f";ctx.fillRect(0,0,W,H);}
+ var rx=0,ry=0,rw=W,rh=H;
+ if(hasVid){var sc=Math.min(W/vid.videoWidth,H/vid.videoHeight);
+  rw=vid.videoWidth*sc;rh=vid.videoHeight*sc;rx=(W-rw)/2;ry=(H-rh)/2;}
+ /* alignment frame + centre line + head/foot guides */
+ var aligned=chk&&chk.allOk;
+ ctx.strokeStyle=aligned?"#22c55e":"rgba(251,191,36,.85)";
+ ctx.lineWidth=aligned?5:3;ctx.setLineDash(aligned?[]:[10,8]);
+ ctx.strokeRect(rx+rw*0.16,ry+rh*0.04,rw*0.68,rh*0.92);
+ ctx.setLineDash([]);
+ ctx.strokeStyle="rgba(125,150,171,.5)";ctx.lineWidth=1.5;
+ ctx.beginPath();ctx.moveTo(rx+rw/2,ry+rh*0.04);ctx.lineTo(rx+rw/2,ry+rh*0.96);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(rx+rw*0.16,ry+rh*0.92);ctx.lineTo(rx+rw*0.84,ry+rh*0.92);ctx.stroke();
+ /* silhouette hint */
+ ctx.strokeStyle="rgba(125,150,171,.55)";ctx.lineWidth=3;
+ if(!hasVid){
+ ctx.beginPath();ctx.arc(rx+rw/2,ry+rh*0.15,rw*0.075,0,Math.PI*2);ctx.stroke();
+ ctx.beginPath();
+ ctx.moveTo(rx+rw/2,ry+rh*0.23);ctx.lineTo(rx+rw/2,ry+rh*0.55);
+ ctx.moveTo(rx+rw*0.32,ry+rh*0.30);ctx.lineTo(rx+rw*0.68,ry+rh*0.30);
+ ctx.moveTo(rx+rw/2,ry+rh*0.55);ctx.lineTo(rx+rw*0.38,ry+rh*0.92);
+ ctx.moveTo(rx+rw/2,ry+rh*0.55);ctx.lineTo(rx+rw*0.62,ry+rh*0.92);
+ ctx.stroke();
+ }
+ if(lm){
+  ctx.strokeStyle=aligned?"#22c55e":"#38bdf8";ctx.lineWidth=3.4;
+  ctx.lineCap="round";
+  CONNECTIONS.forEach(function(cn){
+   var a=lm[cn[0]],b=lm[cn[1]];
+   ctx.beginPath();ctx.moveTo(rx+a.x*rw,ry+a.y*rh);
+   ctx.lineTo(rx+b.x*rw,ry+b.y*rh);ctx.stroke();
+  });
+  lm.forEach(function(p){
+   ctx.beginPath();ctx.fillStyle="#fff";
+   ctx.arc(rx+p.x*rw,ry+p.y*rh,3.4,0,Math.PI*2);ctx.fill();
+  });
+ }
+ ctx.fillStyle=aligned?"#86efac":"#fcd34d";
+ ctx.font="900 19px 'Noto Sans TC',sans-serif";ctx.textAlign="center";
+ ctx.fillText(cap.step==="front"?"正面站位":"側面站位",W/2,28);
+ ctx.textAlign="left";
+}
+function renderCapChecks(chk){
+ var ul=$("capChecks");if(!ul)return;
+ if(!chk){
+  ul.innerHTML="<li><i>…</i>等待骨架：全身入鏡後開始檢查</li>";
+  return;
+ }
+ ul.innerHTML=chk.list.map(function(x){
+  return '<li class="'+(x.ok?"ok":"")+'"><i>'+(x.ok?"✓":"!")+"</i>"+
+   esc(x.label)+(x.ok?"":"（"+esc(x.hint)+"）")+"</li>";
+ }).join("");
+ var fill=$("capBarFill");
+ if(fill)fill.style.width=chk.score+"%";
+}
+function setCapStep(step){
+ cap.step=step;cap.stableSince=0;cap.prevLm=null;cap.samples=[];
+ document.querySelectorAll("[data-capstep]").forEach(function(el){
+  var s=el.dataset.capstep;
+  el.className=s===step?"on":
+   ((step==="side"&&s==="front")||(step==="tpi"&&s!=="tpi"))?"done":"";
+ });
+ var guide=$("capGuide"),btn=$("btnCapStart");
+ if(step==="front"){
+  guide.textContent="正面站位：面對鏡頭、雙腳與肩同寬、雙手自然垂放、看前方。";
+  btn.textContent="開始擷取（正面）";
+ }else if(step==="side"){
+  guide.textContent="側面站位：轉 90° 側對鏡頭（雙機時後方機會自動拍側面），自然站好。";
+  btn.textContent="開始擷取（側面）";
+ }else{
+  guide.textContent="擷取完成。接著做下方 TPI 篩檢逐項，報告會合併體態擷取結果。";
+  btn.textContent="重新擷取（正面）";
+ }
+ drawCapGuide(null,null);renderCapChecks(null);
+}
+function finishCapStep(){
+ var frames=cap.samples.map(function(lm,i){
+  return{t:i/10,landmarks:lm,world:null,
+   metrics:computeMetrics(lm,null)};});
+ var scan=frames.length>=5?analyzeScan(frames,cap.step):null;
+ var quality=cap.quality;
+ stopCap();
+ if(!scan){
+  $("capStatus").textContent="擷取到的有效骨架太少，請全身入鏡再試一次。";
+  return;
+ }
+ state.captureScan[cap.step]=scan;
+ state.captureScan[cap.step+"Quality"]=quality;
+ if(typeof window.__capSnapshot==="function"){
+  try{state.captureScan[cap.step+"Img"]=
+   window.__capSnapshot(scan.landmarks,cap.step,cap.demo);}catch(e){}
+ }
+ state.scan=scan;
+ var name=cap.step==="front"?"正面":"側面";
+ $("capOut").innerHTML="<p><b>"+name+"擷取完成</b>：站姿 "+scan.score+
+  " 分（擷取品質 "+(quality==null?"—":quality)+"）。"+
+  scan.rows.map(function(r){
+   return esc(r.name)+" "+fmt(r.value,1)+esc(r.unit)+
+    "（"+esc(r.grade.label)+"）";}).join("；")+"</p>";
+ clog("體態擷取"+name+"完成：站姿 "+scan.score+" 分，擷取品質 "+quality);
+ if(cap.step==="front"){
+  $("capStatus").textContent="正面完成。接著側面：轉 90° 站好，系統會自動擷取。";
+  setCapStep("side");
+  if(cap.demo)setTimeout(function(){startCap(true);},600);
+  else startCap(false);
+ }else{
+  $("capStatus").innerHTML="<b>正＋側擷取完成。</b>往下做 TPI 篩檢逐項，"+
+   "最後按「產生篩檢報告」會合併體態結果。";
+  var wasDemo=cap.demo;
+  setCapStep("tpi");
+  cap.demo=false;
+  var tpi=$("tpiCard");
+  if(tpi&&!wasDemo)tpi.scrollIntoView({behavior:"smooth",block:"start"});
+ }
+}
+function stopCap(){
+ cap.running=false;cap.stableSince=0;
+ if(cap.timer){clearInterval(cap.timer);cap.timer=null;}
+ var cd=$("capCount");if(cd)cd.hidden=true;
+ var manual=$("btnCapManual");if(manual)manual.disabled=true;
+}
+function startCap(demo){
+ if(cap.step==="tpi")setCapStep("front");
+ cap.demo=!!demo;cap.running=true;cap.samples=[];cap.prevLm=null;
+ cap.stableSince=0;
+ if(demo){
+  cap.demoLm=cap.step==="front"
+   ?synthLandmarks({shRot:2,hipRot:1,handX:0.5,handY:0.58,lean:0.01,
+     shTilt:0.018,pelvisTilt:0.010,kneeBend:0.005})
+   :synthLandmarks({shRot:82,hipRot:80,handX:0.52,handY:0.58,lean:0.03,
+     kneeBend:0.01});
+  /* side demo: collapse shoulder width like a true side view */
+  if(cap.step==="side"){
+   cap.demoLm[11].x=0.495;cap.demoLm[12].x=0.525;
+   cap.demoLm[23].x=0.49;cap.demoLm[24].x=0.52;
+   cap.demoLm[27].x=0.47;cap.demoLm[28].x=0.53;
+  }
+ }
+ var manual=$("btnCapManual");if(manual)manual.disabled=false;
+ $("capStatus").textContent=demo?
+  "示範擷取中（合成骨架）：對齊檢查通過後自動擷取…":
+  "對齊檢查中：全部亮綠並站穩 1.5 秒會自動擷取。";
+ clearInterval(cap.timer);
+ cap.timer=setInterval(function(){
+  if(!cap.running)return;
+  var lm=capLandmarks();
+  var chk=lm?captureChecks(lm,cap.step,cap.prevLm):null;
+  cap.prevLm=lm;
+  drawCapGuide(lm,chk);
+  renderCapChecks(chk);
+  if(!chk){cap.stableSince=0;return;}
+  cap.quality=chk.score;
+  if(chk.allOk){
+   if(!cap.stableSince){cap.stableSince=now();cap.stableTicks=0;}
+   cap.stableTicks=(cap.stableTicks||0)+1;
+   var held=Math.max((now()-cap.stableSince)/1000,
+    cap.stableTicks*0.16);
+   if(lm)cap.samples.push(lm);
+   var cd=$("capCount");
+   if(held>=0.5&&held<1.5){
+    cd.hidden=false;cd.textContent=String(Math.ceil(1.5-held)+1);
+    $("capStatus").textContent="對齊了，保持不動，自動擷取中…";
+   }
+   if(held>=1.5){
+    cd.hidden=true;
+    /* keep collecting a short stable burst for the median */
+    if(cap.samples.length>=2)finishCapStep(); /* held>=1.5s already; sample count must not gate under timer throttling */
+   }
+  }else{
+   cap.stableSince=0;cap.stableTicks=0;cap.samples=[];
+   var cd2=$("capCount");if(cd2)cd2.hidden=true;
+   var bad=chk.list.filter(function(x){return !x.ok;})[0];
+   $("capStatus").textContent="調整："+(bad?bad.hint:"站到框線裡");
+  }
+ },160);
+}
+if($("btnCapStart"))$("btnCapStart").addEventListener("click",function(){
+ requestVideoSource("體態擷取",function(){startCap(false);},
+  {onError:function(hint){$("capStatus").textContent=hint;}});
+});
+if($("btnCapManual"))$("btnCapManual").addEventListener("click",function(){
+ var lm=capLandmarks();
+ if(!lm){$("capStatus").textContent="還沒抓到骨架，全身入鏡再擷取。";return;}
+ cap.samples=[];
+ for(var i=0;i<12;i++)cap.samples.push(lm);
+ var chk=captureChecks(lm,cap.step,null);
+ cap.quality=chk?chk.score:null;
+ finishCapStep();
+});
+if($("btnCapDemo"))$("btnCapDemo").addEventListener("click",function(){
+ setCapStep("front");
+ state.captureScan={front:null,side:null};
+ $("capOut").innerHTML='<div class="note warn"><b>示範擷取流程</b>（合成骨架），不是你的紀錄。</div>';
+ startCap(true);
+});
+if($("btnCapReset"))$("btnCapReset").addEventListener("click",function(){
+ stopCap();cap.demo=false;
+ state.captureScan={front:null,side:null};
+ $("capOut").innerHTML="";
+ $("capStatus").textContent="尚未開始。對齊進度滿了會自動擷取 3 秒站姿。";
+ setCapStep("front");
+});
+setCapStep("front");
+
+/* QC hooks */
+if(window.__connTest){
+ window.__connTest.reconnectSelfTest=window.reconnectSelfTest;
+ window.__connTest.triangulationSelfTest=window.triangulationSelfTest;
+ window.__connTest.captureChecks=window.captureChecks;
+ window.__connTest.slotQualityText=window.slotQualityText;
+ window.__connTest.calib=function(){return state.calib3d||null;};
+}
+clog("穩定模組就緒：心跳/自動重連/自適應碼率/雙機三角定位/站位引導擷取");
+})();
+</script>
+
+<script>
+/* ===== inline live video stage (body + 3D) + full assessment report ===== */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc2(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){
+ return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function posZh2(pos){return pos==="front"?"正面":"後方";}
+
+/* ---------- live stage ---------- */
+var stages=[];
+document.querySelectorAll("[data-live-stage]").forEach(function(el){
+ stages.push({el:el,kind:el.dataset.liveStage,wins:{}});
+});
+function stageWin(st,key){
+ if(st.wins[key])return st.wins[key];
+ var w=document.createElement("div");w.className="ls-win";w.dataset.lswin=key;
+ w.innerHTML='<video playsinline muted autoplay></video><canvas></canvas>'+
+  '<div class="ls-wait"></div><div class="ls-label"></div>';
+ st.el.appendChild(w);st.wins[key]=w;return w;
+}
+function bindWin(w,stream,label,wait){
+ w.classList.toggle("has-video",!!stream);
+ var v=w.querySelector("video");
+ if(stream){
+  v.muted=true;v.playsInline=true;
+  if(v.srcObject!==stream)v.srcObject=stream;
+  var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
+ }else if(v.srcObject)v.srcObject=null;
+ w.querySelector(".ls-wait").textContent=wait||"";
+ w.querySelector(".ls-label").innerHTML=label;
+}
+function localStream(){
+ if(state.localPreview&&state.localPreview.stream)
+  return{stream:state.localPreview.stream,label:state.localPreview.label};
+ if(state.stream&&state.mode==="camera"&&
+    (state.videoSource==="local"||state.videoSource==="phone-self"))
+  return{stream:state.stream,
+   label:(typeof isPhoneSelf==="function"&&isPhoneSelf())?
+    "這台手機相機":"這台裝置相機"};
+ return null;
+}
+function syncLiveStages(){
+ var slots=(typeof phoneSlots==="function")?phoneSlots():[];
+ var local=localStream();
+ stages.forEach(function(st){
+  var any=false;
+  ["back","front"].forEach(function(pos){
+   var slot=state.phones&&state.phones[pos];
+   var w=st.wins[pos];
+   if(!slot){if(w){w.remove();delete st.wins[pos];}return;}
+   any=true;w=stageWin(st,pos);
+   var label=posZh2(pos)+"相機"+
+    (slot.phase==="reconnecting"?" · 重連中（保留位置）":
+     slot.streaming?" · 即時影像（骨架疊加）":" · 等待影像")+
+    (typeof slotQualityHtml==="function"?slotQualityHtml(slot):"");
+   bindWin(w,slot.stream,label,
+    slot.phase==="reconnecting"
+     ?posZh2(pos)+"手機連線中斷，自動重連中（PIN 不變）…"
+     :posZh2(pos)+"手機已加入，等待相機畫面…手機按「開始傳送」");
+  });
+  var lw=st.wins.local;
+  if(local){any=true;lw=stageWin(st,"local");
+   bindWin(lw,local.stream,esc2(local.label)+" · 即時影像（骨架疊加）","");}
+  else if(lw){lw.remove();delete st.wins.local;}
+  var empty=st.el.querySelector(".ls-empty");
+  if(!any){
+   if(!empty){
+    empty=document.createElement("div");empty.className="ls-empty";
+    empty.innerHTML="<b>還沒有影像</b><br>連手機相機（推薦，後方＋正面可雙窗）"+
+     "或用這台裝置相機，影像會即時出現在這裡，骨架疊在畫面上。"+
+     '<div class="btnrow" style="justify-content:center;margin-top:10px">'+
+     '<button class="btn primary" type="button" data-srcopen="'+
+     (st.kind==="3d"?"3D 動作分析":"體態擷取")+'">開啟相機（選來源）</button></div>';
+    st.el.appendChild(empty);
+   }
+  }else if(empty)empty.remove();
+ });
+ /* capture stage video: front step prefers front phone, side the back */
+ var cv=$("capVideo");
+ if(cv){
+  var step=(typeof cap!=="undefined"&&cap.step==="side")?"back":"front";
+  var slot=state.phones&&state.phones[step];
+  var stream=(slot&&slot.stream)||
+   (state.phones&&state.phones[step==="front"?"back":"front"]&&
+    state.phones[step==="front"?"back":"front"].stream)||
+   (local&&local.stream)||null;
+  if(stream){
+   cv.muted=true;cv.playsInline=true;
+   if(cv.srcObject!==stream)cv.srcObject=stream;
+   var pr=cv.play();if(pr&&pr.catch)pr.catch(function(){});
+  }else if(cv.srcObject)cv.srcObject=null;
+ }
+}
+function drawStageSkeletons(){
+ stages.forEach(function(st){
+  if(!st.el.offsetParent)return;
+  Object.keys(st.wins).forEach(function(key){
+   var w=st.wins[key],v=w.querySelector("video"),c=w.querySelector("canvas");
+   var lm=null;
+   if(key==="back"||key==="front"){
+    var dp=state.dualPose&&state.dualPose[key];
+    if(dp&&Date.now()-dp.at<1500)lm=dp.landmarks;
+    else{
+     var pri=(typeof effectivePrimarySlot==="function")?
+      effectivePrimarySlot():null;
+     if(pri&&pri.pos===key)lm=state.lastLandmarks;
+    }
+   }else lm=state.lastLandmarks;
+   if(typeof drawOverlayTo==="function")drawOverlayTo(v,c,lm);
+  });
+ });
+}
+setInterval(syncLiveStages,500);
+setInterval(drawStageSkeletons,140);
+syncLiveStages();
+
+/* ---------- capture snapshot (video frame + skeleton) ---------- */
+window.__capSnapshot=function(lm,step,demo){
+ var W=540,H=960,cv=document.createElement("canvas");
+ cv.width=W;cv.height=H;
+ var ctx=cv.getContext("2d");
+ ctx.fillStyle="#0a141f";ctx.fillRect(0,0,W,H);
+ var vid=$("capVideo"),rx=0,ry=0,rw=W,rh=H;
+ if(!demo&&vid&&vid.srcObject&&vid.videoWidth){
+  var sc=Math.min(W/vid.videoWidth,H/vid.videoHeight);
+  rw=vid.videoWidth*sc;rh=vid.videoHeight*sc;
+  rx=(W-rw)/2;ry=(H-rh)/2;
+  ctx.drawImage(vid,rx,ry,rw,rh);
+ }
+ if(lm&&typeof CONNECTIONS!=="undefined"){
+  ctx.strokeStyle="#2dd4bf";ctx.lineWidth=4;ctx.lineCap="round";
+  CONNECTIONS.forEach(function(cn){
+   var a=lm[cn[0]],b=lm[cn[1]];if(!a||!b)return;
+   ctx.beginPath();ctx.moveTo(rx+a.x*rw,ry+a.y*rh);
+   ctx.lineTo(rx+b.x*rw,ry+b.y*rh);ctx.stroke();
+  });
+  lm.forEach(function(p){
+   ctx.beginPath();ctx.fillStyle="#fff";
+   ctx.arc(rx+p.x*rw,ry+p.y*rh,5,0,Math.PI*2);ctx.fill();
+  });
+ }
+ ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(0,H-56,W,56);
+ ctx.fillStyle="#fff";ctx.font="900 28px 'Noto Sans TC',sans-serif";
+ ctx.textAlign="center";
+ ctx.fillText((step==="front"?"正面站位":"側面站位")+
+  (demo?"（示範骨架）":""),W/2,H-18);
+ return cv.toDataURL("image/jpeg",0.85);
+};
+
+/* ---------- full assessment report ---------- */
+var lastReport=null;
+function demoCapture(){
+ var front=synthLandmarks({shRot:2,hipRot:1,handX:0.5,handY:0.58,
+  lean:0.01,shTilt:0.018,pelvisTilt:0.010,kneeBend:0.005});
+ var side=synthLandmarks({shRot:82,hipRot:80,handX:0.52,handY:0.58,
+  lean:0.03,kneeBend:0.01});
+ side[11].x=0.495;side[12].x=0.525;side[23].x=0.49;side[24].x=0.52;
+ side[27].x=0.47;side[28].x=0.53;
+ function frames(lm){var f=[];for(var i=0;i<8;i++)
+  f.push({t:i/10,landmarks:lm,world:null,metrics:computeMetrics(lm,null)});
+  return f;}
+ var fs=analyzeScan(frames(front),"front"),
+     ss=analyzeScan(frames(side),"side");
+ return{front:fs,side:ss,frontQuality:92,sideQuality:90,
+  frontImg:window.__capSnapshot(fs.landmarks,"front",true),
+  sideImg:window.__capSnapshot(ss.landmarks,"side",true)};
+}
+function groupScore(keys){
+ var vals=keys.map(function(k){return state.tpi[k];}).filter(Boolean);
+ if(!vals.length)return null;
+ return Math.round(100*vals.filter(function(r){
+  return r.result==="pass";}).length/vals.length);
+}
+function buildFullReport(demo){
+ if(demo){
+  buildTpiReport(true);
+  if(!state.captureScan||!state.captureScan.front)
+   state.captureScan=demoCapture();
+ }else{
+  var keys=Object.keys(state.tpi||{});
+  if(keys.length<4){
+   $("reportOut").innerHTML='<div class="note warn">先完成至少 4 項 TPI '+
+    '篩檢（或按「示範報告預覽」看版面），再產生完整報告。</div>';
+   return null;
+  }
+ }
+ var cs=state.captureScan||{};
+ var tpiKeys=Object.keys(state.tpi||{});
+ var pass=tpiKeys.filter(function(k){
+  return state.tpi[k].result==="pass";}).length;
+ var posture=(cs.front||cs.side)?
+  Math.round(((cs.front?cs.front.score:0)+(cs.side?cs.side.score:0))/
+   ((cs.front?1:0)+(cs.side?1:0))):null;
+ var tpiScore=tpiKeys.length?Math.round(100*pass/tpiKeys.length):null;
+ var overall=(posture!=null&&tpiScore!=null)?
+  Math.round(posture*0.4+tpiScore*0.6):(tpiScore!=null?tpiScore:posture);
+ /* symmetry */
+ var symRows=[],symScore=null;
+ if(typeof TPI_ITEMS!=="undefined"){
+  var symVals=[];
+  TPI_ITEMS.filter(function(x){return x.side;}).forEach(function(item){
+   var l=state.tpi[item.key+":left"],r=state.tpi[item.key+":right"];
+   if(l&&r){
+    var same=l.result===r.result;symVals.push(same?100:45);
+    symRows.push({name:item.name,
+     left:l.result,right:r.result,same:same});
+   }
+  });
+  if(symVals.length)
+   symScore=Math.round(symVals.reduce(function(a,b){return a+b;},0)/
+    symVals.length);
+ }
+ var radarLabels=["姿勢對齊","骨盆與髖","軀幹旋轉","肩頸上肢","下肢活動","左右對稱"];
+ var radar=[
+  posture==null?0:posture,
+  groupScore(["pelvicTilt","pelvicRot","gluteBridge","lowerRot"])||0,
+  groupScore(["trunkRot","seatedTrunk","toeTouch","overheadSquat"])||0,
+  groupScore(["shoulder9090","latLength","neckRot","wristHinge"])||0,
+  groupScore(["singleLeg","ankleMob","overheadSquat"])||0,
+  symScore==null?0:symScore];
+ var prev=state.tpiHistory&&state.tpiHistory.length?
+  state.tpiHistory[state.tpiHistory.length-(demo?1:1)]:null;
+ var name=($("reportName")&&$("reportName").value.trim())||
+  (demo?"示範選手":"選手");
+ var dateStr=new Date().toLocaleDateString("zh-TW",
+  {year:"numeric",month:"long",day:"numeric"});
+ lastReport={demo:!!demo,name:name,date:dateStr,overall:overall,
+  posture:posture,tpiScore:tpiScore,pass:pass,total:tpiKeys.length,
+  radarLabels:radarLabels,radar:radar,symRows:symRows,cs:cs,prev:prev};
+ /* posture angle tables */
+ function angleTable(scan,title){
+  if(!scan)return "<p>"+title+"：尚未擷取（到上方站位引導完成"+
+   title+"擷取後，角度會出現在這裡）。</p>";
+  return "<table><thead><tr><th>"+title+"項目</th><th>數值</th>"+
+   "<th>判讀</th><th>建議</th></tr></thead><tbody>"+
+   scan.rows.map(function(r){
+    return "<tr><td>"+esc2(r.name)+
+     (r.src==="estimate"?"（估計）":"")+"</td><td>"+
+     (typeof fmt==="function"?fmt(r.value,1):r.value)+esc2(r.unit)+
+     "</td><td>"+esc2(r.grade.label)+"</td><td>"+
+     esc2(r.advice)+"</td></tr>";}).join("")+"</tbody></table>";
+ }
+ function imgFig(img,cap,score,quality){
+  if(!img)return '<figure><div style="aspect-ratio:9/16;background:#eef2f5;'+
+   'border-radius:12px;display:flex;align-items:center;justify-content:center;'+
+   'color:#7a8a96;font-weight:800;text-align:center;padding:14px">'+cap+
+   '<br>尚未擷取</div><figcaption>'+cap+"</figcaption></figure>";
+  return '<figure><img alt="'+cap+'擷取影像與骨架疊加" src="'+img+'">'+
+   "<figcaption>"+cap+" · 站姿 "+(score==null?"—":score)+
+   " 分 · 擷取品質 "+(quality==null?"—":quality)+"</figcaption></figure>";
+ }
+ var tpiRows="";
+ if(typeof TPI_ITEMS!=="undefined"){
+  tpiRows=TPI_ITEMS.map(function(item){
+   var sides=item.side?["left","right"]:[null];
+   return sides.map(function(side){
+    var k=item.key+(side?":"+side:""),r=state.tpi[k];
+    var badge=!r?'<span>未測</span>'
+     :r.result==="pass"?'<span class="pass">通過</span>'
+     :'<span class="limited">受限</span>';
+    return "<tr><td>"+esc2(item.name)+
+     (side?(side==="left"?"（左）":"（右）"):"")+"</td><td>"+
+     (r&&r.value!=null?(typeof fmt==="function"?fmt(r.value,1):r.value)+
+      " "+esc2(item.unit):"—")+"</td><td>"+badge+"</td><td>"+
+     (r&&r.result==="limited"?esc2(item.swing):"—")+"</td></tr>";
+   }).join("");
+  }).join("");
+ }
+ var rx=[];
+ tpiKeys.filter(function(k){return state.tpi[k].result==="limited";})
+  .forEach(function(k){
+   var item=TPI_ITEMS.filter(function(x){
+    return x.key===k.split(":")[0];})[0];
+   if(item)rx.push({item:item,
+    side:k.indexOf(":left")>=0?"（左側）":
+     k.indexOf(":right")>=0?"（右側）":""});
+  });
+ var compare=prev?
+  "上次（"+esc2(String(prev.at).slice(0,10))+"）通過 "+prev.pass+"／"+
+  prev.total+"，這次通過 "+pass+"／"+tpiKeys.length+"，"+
+  (pass>prev.pass?"有進步，維持訓練。":
+   pass<prev.pass?"退步，檢查訓練量與休息。":"持平，持續訓練後重測。")
+  :"這是第一次完整評估，下次重測會自動與這次比較（歷史保存在本次開啟期間）。";
+ $("reportOut").innerHTML=
+ '<div id="reportPrintRoot"><div id="reportSheet">'+
+ (demo?'<div class="rp-note"><b>示範報告預覽</b>：合成骨架與示範篩檢結果，不是你的紀錄。</div>':"")+
+ '<div class="rp-head"><div><div class="rp-title">高爾夫體態與身體篩檢報告</div>'+
+ '<div class="rp-sub">選手：'+esc2(name)+" · 日期："+esc2(dateStr)+
+ " · 揮桿工作室 Swing Studio</div></div>"+
+ '<div style="text-align:right"><div class="rp-score">'+
+ (overall==null?"—":overall)+'</div><div class="rp-sub">綜合評分 / 100</div></div></div>'+
+ "<h3>一、體態擷取（正面／側面）</h3>"+
+ '<div class="rp-imgs">'+
+ imgFig(cs.frontImg,"正面站位",cs.front&&cs.front.score,cs.frontQuality)+
+ imgFig(cs.sideImg,"側面站位",cs.side&&cs.side.score,cs.sideQuality)+
+ "</div>"+
+ "<h3>二、姿勢角度數據</h3>"+
+ angleTable(cs.front,"正面")+angleTable(cs.side,"側面")+
+ "<h3>三、能力雷達圖</h3>"+
+ '<canvas id="reportRadar" width="520" height="520" '+
+ 'style="width:min(380px,100%);display:block;margin:0 auto" '+
+ 'aria-label="評估雷達圖"></canvas>'+
+ "<p>姿勢對齊 "+(posture==null?"未擷取":posture+" 分")+
+ " · TPI 篩檢通過 "+pass+"／"+tpiKeys.length+
+ " · 左右對稱 "+(symScore==null?"資料不足":symScore+" 分")+"</p>"+
+ "<h3>四、TPI 篩檢 14 項結果</h3>"+
+ "<table><thead><tr><th>項目</th><th>量測值</th><th>結果</th>"+
+ "<th>受限連動揮桿特徵</th></tr></thead><tbody>"+tpiRows+
+ "</tbody></table>"+
+ "<h3>五、左右對稱</h3>"+
+ (symRows.length?"<table><thead><tr><th>項目</th><th>左</th><th>右</th>"+
+  "<th>判讀</th></tr></thead><tbody>"+
+  symRows.map(function(r){
+   return "<tr><td>"+esc2(r.name)+"</td><td>"+
+    (r.left==="pass"?"通過":"受限")+"</td><td>"+
+    (r.right==="pass"?"通過":"受限")+"</td><td>"+
+    (r.same?"對稱":"左右不對稱，優先練受限側")+"</td></tr>";}).join("")+
+  "</tbody></table>":"<p>左右項目資料不足，完成左右側篩檢後顯示。</p>")+
+ "<h3>六、訓練處方建議</h3>"+
+ (rx.length?"<ul>"+rx.map(function(x){
+   return "<li><b>"+esc2(x.item.name)+esc2(x.side)+"受限</b>："+
+    esc2(x.item.train)+"</li>";}).join("")+"</ul>"
+  :"<p>沒有受限項目，維持活動度與力量訓練，4–6 週後重測。</p>")+
+ "<h3>七、歷史比較</h3><p>"+esc2(compare)+"</p>"+
+ '<div class="rp-note"><b>判讀說明：</b>本報告由手機影像骨架估計與'+
+ "參考 TPI 身體—揮桿連結概念的篩檢模組產生，門檻為本工具自訂；"+
+ "<b>不是 TPI 官方認證、不是醫療診斷</b>，也不能取代專業體態評估設備。"+
+ "會痛、麻、無力請就醫評估。</div>"+
+ "</div></div>";
+ drawReportRadar($("reportRadar"),radarLabels,radar);
+ if(!demo){
+  state.tpiHistory=state.tpiHistory||[];
+  var lastH=state.tpiHistory[state.tpiHistory.length-1];
+  if(!lastH||lastH.pass!==pass||lastH.total!==tpiKeys.length||
+     Date.now()-new Date(lastH.at).getTime()>60000)
+   state.tpiHistory.push({at:new Date().toISOString(),pass:pass,
+    total:tpiKeys.length,overall:overall});
+ }
+ if(typeof clog==="function")
+  clog("完整評估報告已產生（綜合 "+overall+" 分"+(demo?"，示範":"")+"）");
+ return lastReport;
+}
+function drawReportRadar(cv,labels,vals){
+ if(!cv)return;
+ var ctx=cv.getContext("2d"),W=cv.width,H=cv.height,
+     cx=W/2,cy=H/2,R=Math.min(W,H)/2-64,n=labels.length;
+ ctx.clearRect(0,0,W,H);
+ function pt(i,r){var a=-Math.PI/2+i*2*Math.PI/n;
+  return[cx+Math.cos(a)*r,cy+Math.sin(a)*r];}
+ [0.25,0.5,0.75,1].forEach(function(f){
+  ctx.beginPath();
+  for(var i=0;i<n;i++){var p=pt(i,R*f);
+   i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}
+  ctx.closePath();ctx.strokeStyle="#cbd8e0";ctx.stroke();});
+ ctx.font="800 19px 'Noto Sans TC',sans-serif";ctx.textAlign="center";
+ labels.forEach(function(l,i){var p=pt(i,R+36);
+  ctx.fillStyle="#33505f";ctx.fillText(l,p[0],p[1]+6);});
+ ctx.beginPath();
+ vals.forEach(function(v,i){var p=pt(i,R*Math.max(0,Math.min(1,(v||0)/100)));
+  i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);});
+ ctx.closePath();ctx.strokeStyle="#0e7490";ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle="rgba(14,116,144,.20)";ctx.fill();
+ vals.forEach(function(v,i){var p=pt(i,R*Math.max(0,Math.min(1,(v||0)/100)));
+  ctx.beginPath();ctx.fillStyle="#0e7490";
+  ctx.arc(p[0],p[1],5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#083344";ctx.font="900 17px 'Noto Sans TC',sans-serif";
+  ctx.fillText(String(v||0),p[0],p[1]-12);});
+}
+function downloadReportPng(){
+ var r=lastReport||buildFullReport(false);
+ if(!r)return;
+ var W=1080,H=1350,cv=document.createElement("canvas");
+ cv.width=W;cv.height=H;
+ var ctx=cv.getContext("2d");
+ ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#083344";ctx.fillRect(0,0,W,150);
+ ctx.fillStyle="#ffffff";ctx.textAlign="left";
+ ctx.font="900 46px 'Noto Sans TC',sans-serif";
+ ctx.fillText("高爾夫體態與身體篩檢報告",48,68);
+ ctx.font="700 30px 'Noto Sans TC',sans-serif";ctx.fillStyle="#bfe3ec";
+ ctx.fillText("選手："+r.name+" · "+r.date+(r.demo?" · 示範":""),48,118);
+ ctx.fillStyle="#0e7490";ctx.font="900 150px 'Noto Sans TC',sans-serif";
+ ctx.fillText(r.overall==null?"—":String(r.overall),48,320);
+ ctx.fillStyle="#52616e";ctx.font="800 32px 'Noto Sans TC',sans-serif";
+ ctx.fillText("綜合評分 / 100",52,368);
+ ctx.fillStyle="#14202b";ctx.font="800 34px 'Noto Sans TC',sans-serif";
+ ctx.fillText("姿勢對齊 "+(r.posture==null?"未擷取":r.posture+" 分"),480,250);
+ ctx.fillText("TPI 通過 "+r.pass+"／"+r.total,480,305);
+ /* radar */
+ var rc=document.createElement("canvas");rc.width=640;rc.height=640;
+ drawReportRadar(rc,r.radarLabels,r.radar);
+ ctx.drawImage(rc,220,400,640,640);
+ ctx.fillStyle="#52616e";ctx.font="700 27px 'Noto Sans TC',sans-serif";
+ ctx.fillText("骨架估計＋TPI 概念篩檢 · 非醫療診斷 · 非 TPI 官方認證",48,1120);
+ ctx.fillText("揮桿工作室 Swing Studio",48,1170);
+ cv.toBlob(function(blob){
+  if(!blob)return;
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="體態評估報告-"+r.name+".png";a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+ },"image/png");
+}
+if($("btnFullReport2"))$("btnFullReport2").addEventListener("click",
+ function(){buildFullReport(false);});
+if($("btnReportDemo"))$("btnReportDemo").addEventListener("click",
+ function(){buildFullReport(true);});
+function reportPdfPages(r){
+ var W=1240,H=1754,pages=[];
+ function page(){var cv=document.createElement("canvas");
+  cv.width=W;cv.height=H;var ctx=cv.getContext("2d");
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,W,H);return[cv,ctx];}
+ function wrap(ctx,text,x,y,maxW,lh){
+  var line="",yy=y;
+  String(text).split("").forEach(function(ch){
+   if(ctx.measureText(line+ch).width>maxW&&line){
+    ctx.fillText(line,x,yy);yy+=lh;line=ch;}
+   else line+=ch;});
+  if(line)ctx.fillText(line,x,yy);
+  return yy+lh;}
+ /* page 1: header, score, capture images, radar */
+ var pg=page(),cv=pg[0],ctx=pg[1];
+ ctx.fillStyle="#083344";ctx.fillRect(0,0,W,170);
+ ctx.fillStyle="#fff";ctx.textAlign="left";
+ ctx.font="900 54px 'Noto Sans TC',sans-serif";
+ ctx.fillText("高爾夫體態與身體篩檢報告",56,78);
+ ctx.font="700 34px 'Noto Sans TC',sans-serif";ctx.fillStyle="#bfe3ec";
+ ctx.fillText("選手："+r.name+" · "+r.date+(r.demo?" · 示範報告":""),56,132);
+ ctx.fillStyle="#0e7490";ctx.font="900 170px 'Noto Sans TC',sans-serif";
+ ctx.fillText(r.overall==null?"—":String(r.overall),56,380);
+ ctx.fillStyle="#52616e";ctx.font="800 36px 'Noto Sans TC',sans-serif";
+ ctx.fillText("綜合評分 / 100",60,436);
+ ctx.fillStyle="#14202b";ctx.font="800 40px 'Noto Sans TC',sans-serif";
+ ctx.fillText("姿勢對齊 "+(r.posture==null?"未擷取":r.posture+" 分"),560,300);
+ ctx.fillText("TPI 篩檢通過 "+r.pass+"／"+r.total,560,362);
+ ctx.fillText("左右對稱 "+(r.symRows&&r.symRows.length?
+  Math.round(r.radar[5])+" 分":"資料不足"),560,424);
+ function drawImg(src,x,y,w,h,label,done){
+  ctx.fillStyle="#eef2f5";ctx.fillRect(x,y,w,h);
+  ctx.fillStyle="#33505f";ctx.font="800 32px 'Noto Sans TC',sans-serif";
+  ctx.textAlign="center";ctx.fillText(label,x+w/2,y+h+44);ctx.textAlign="left";
+  if(!src){ctx.fillStyle="#7a8a96";ctx.textAlign="center";
+   ctx.fillText("尚未擷取",x+w/2,y+h/2);ctx.textAlign="left";done();return;}
+  var img=new Image();
+  img.onload=function(){ctx.drawImage(img,x,y,w,h);done();};
+  img.onerror=function(){done();};
+  img.src=src;
+ }
+ return new Promise(function(resolve){
+  var pending=2;
+  function done(){if(--pending>0)return;
+   var rc=document.createElement("canvas");rc.width=680;rc.height=680;
+   drawReportRadar(rc,r.radarLabels,r.radar);
+   ctx.drawImage(rc,390,1270,460,460);
+   pages.push(cv.toDataURL("image/jpeg",0.88));
+   /* page 2: posture angles + TPI table + prescription */
+   var pg2=page(),cv2=pg2[0],c2=pg2[1],y=90;
+   c2.fillStyle="#083344";c2.font="900 46px 'Noto Sans TC',sans-serif";
+   c2.fillText("姿勢角度與 TPI 篩檢結果",56,y);y+=66;
+   function newPage(){pages.push(cv2.toDataURL("image/jpeg",0.88));
+    var np=page();cv2=np[0];c2=np[1];y=90;}
+   function ensure(h){if(y+h>H-80)newPage();}
+   function section(title){ensure(150);c2.fillStyle="#0b5563";
+    c2.font="900 38px 'Noto Sans TC',sans-serif";
+    c2.fillText(title,56,y);y+=24;
+    c2.strokeStyle="#0e7490";c2.lineWidth=3;
+    c2.beginPath();c2.moveTo(56,y);c2.lineTo(W-56,y);c2.stroke();y+=52;}
+   function line(text,bold,color){
+    c2.fillStyle=color||"#14202b";
+    c2.font=(bold?"900 ":"700 ")+"31px 'Noto Sans TC',sans-serif";
+    var est=Math.max(1,Math.ceil(c2.measureText(text).width/(W-112)));
+    ensure(est*44+10);
+    c2.fillStyle=color||"#14202b";
+    c2.font=(bold?"900 ":"700 ")+"31px 'Noto Sans TC',sans-serif";
+    y=wrap(c2,text,56,y,W-112,44);}
+   var cs=r.cs||{};
+   section("姿勢角度數據");
+   [["正面",cs.front],["側面",cs.side]].forEach(function(pair){
+    if(!pair[1]){line(pair[0]+"：尚未擷取");return;}
+    line(pair[0]+"站姿 "+pair[1].score+" 分",true);
+    pair[1].rows.forEach(function(row){
+     line("・"+row.name+" "+
+      (typeof fmt==="function"?fmt(row.value,1):row.value)+row.unit+
+      "（"+row.grade.label+(row.src==="estimate"?"，估計":"")+"）");});
+   });
+   y+=18;section("TPI 篩檢 14 項");
+   if(typeof TPI_ITEMS!=="undefined"){
+    TPI_ITEMS.forEach(function(item){
+     var sides=item.side?["left","right"]:[null];
+     sides.forEach(function(side){
+      var k=item.key+(side?":"+side:""),res=state.tpi[k];
+      line("・"+item.name+(side?(side==="left"?"（左）":"（右）"):"")+
+       "："+(!res?"未測":res.result==="pass"?"通過":"受限")+
+       (res&&res.value!=null?"（"+
+        (typeof fmt==="function"?fmt(res.value,1):res.value)+
+        " "+item.unit+"）":""),
+       false,res&&res.result==="limited"?"#b45309":"#14202b");
+      if(res&&res.result==="limited")
+       line("　揮桿連結："+item.swing);
+     });
+    });
+   }
+   y+=18;section("訓練處方建議");
+   var rx=[];
+   Object.keys(state.tpi||{}).forEach(function(k){
+    if(state.tpi[k].result!=="limited")return;
+    var item=TPI_ITEMS.filter(function(x){
+     return x.key===k.split(":")[0];})[0];
+    if(item)rx.push(item.name+
+     (k.indexOf(":left")>=0?"（左側）":
+      k.indexOf(":right")>=0?"（右側）":"")+"："+item.train);});
+   if(rx.length)rx.forEach(function(t){line("・"+t);});
+   else line("沒有受限項目，維持活動度與力量訓練，4–6 週後重測。");
+   ensure(220);
+   y+=24;c2.fillStyle="#fff7e6";c2.fillRect(56,y,W-112,150);
+   c2.fillStyle="#7c5a12";c2.font="700 29px 'Noto Sans TC',sans-serif";
+   wrap(c2,"判讀說明：手機影像骨架估計＋參考 TPI 身體—揮桿連結概念的"+
+    "篩檢模組，門檻為本工具自訂；不是 TPI 官方認證、不是醫療診斷。"+
+    "會痛、麻、無力請就醫評估。",76,y+48,W-152,42);
+   pages.push(cv2.toDataURL("image/jpeg",0.88));
+   resolve(pages);
+  }
+  drawImg(cs0(r,"frontImg"),150,500,400,711,"正面站位",done);
+  drawImg(cs0(r,"sideImg"),690,500,400,711,"側面站位",done);
+  function cs0(rr,k){return rr.cs&&rr.cs[k];}
+ });
+}
+function jpegPdfBlob(dataUrls){
+ /* minimal multi-page PDF, A4, JPEG (DCTDecode) pages */
+ var enc=new TextEncoder(),parts=[],offsets=[],len=0;
+ function push(x){var b=typeof x==="string"?enc.encode(x):x;
+  parts.push(b);len+=b.length;}
+ function obj(n,body){offsets[n]=len;push(n+" 0 obj\n"+body+"\nendobj\n");}
+ push("%PDF-1.4\n");
+ var n=dataUrls.length;
+ var kids=[];for(var i=0;i<n;i++)kids.push((3+i*2)+" 0 R");
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,"<< /Type /Pages /Kids ["+kids.join(" ")+"] /Count "+n+" >>");
+ dataUrls.forEach(function(url,i){
+  var pageObj=3+i*2,imgObj=4+i*2;
+  obj(pageObj,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "+
+   "/Resources << /XObject << /Im"+i+" "+imgObj+" 0 R >> >> "+
+   "/Contents "+(3+n*2+i)+" 0 R >>");
+  var b64=url.split(",")[1],bin=atob(b64);
+  var bytes=new Uint8Array(bin.length);
+  for(var j=0;j<bin.length;j++)bytes[j]=bin.charCodeAt(j);
+  offsets[imgObj]=len;
+  push(imgObj+" 0 obj\n<< /Type /XObject /Subtype /Image /Width 1240 "+
+   "/Height 1754 /ColorSpace /DeviceRGB /BitsPerComponent 8 "+
+   "/Filter /DCTDecode /Length "+bytes.length+" >>\nstream\n");
+  push(bytes);push("\nendstream\nendobj\n");
+ });
+ dataUrls.forEach(function(url,i){
+  var content="q 595 0 0 842 0 0 cm /Im"+i+" Do Q";
+  obj(3+n*2+i,"<< /Length "+content.length+" >>\nstream\n"+
+   content+"\nendstream");
+ });
+ var xrefAt=len,total=3+n*3;
+ push("xref\n0 "+total+"\n0000000000 65535 f \n");
+ for(var k=1;k<total;k++)
+  push(String(offsets[k]).padStart(10,"0")+" 00000 n \n");
+ push("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+
+  xrefAt+"\n%%EOF");
+ return new Blob(parts,{type:"application/pdf"});
+}
+if($("btnReportPrint"))$("btnReportPrint").addEventListener("click",
+ function(){
+  var r=lastReport||buildFullReport(false);
+  if(!r)return;
+  var btn=this;btn.disabled=true;btn.textContent="PDF 產生中…";
+  reportPdfPages(r).then(function(pages){
+   var a=document.createElement("a");
+   a.href=URL.createObjectURL(jpegPdfBlob(pages));
+   a.download="體態評估報告-"+r.name+".pdf";a.click();
+   setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+   btn.disabled=false;btn.textContent="下載 PDF 報告";
+  }).catch(function(){
+   btn.disabled=false;btn.textContent="下載 PDF 報告";
+  });
+ });
+if($("btnReportPng"))$("btnReportPng").addEventListener("click",
+ downloadReportPng);
+window.__reportTest={buildFullReport:buildFullReport,
+ syncLiveStages:syncLiveStages};
+})();
+</script>
+
 </body>
 </html>
