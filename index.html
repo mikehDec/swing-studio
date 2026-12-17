@@ -2126,16 +2126,32 @@ table{font-size:14.5px} th{font-size:13.5px;color:#c3d4e2}
 #connDiag .cd-msg{margin-top:10px;color:#ffd9a0;font-size:13.5px;min-height:18px}
 #actQrZone.qr-notready #actQr{opacity:.18;filter:grayscale(1)}
 #actQrZone.qr-notready .pin{color:#c9b18a}
-#phoneThumb{position:fixed;left:14px;z-index:66;width:176px;aspect-ratio:16/9;
+#phoneThumb{position:fixed;left:14px;z-index:80;width:190px;aspect-ratio:9/16;
+ max-height:min(46dvh,420px);
  bottom:max(calc(14px + env(safe-area-inset-bottom,0px)),calc(14px + var(--bottom-padding,0px)));
- border-radius:14px;overflow:hidden;border:1px solid rgba(255,205,140,.55);
- box-shadow:0 16px 40px rgba(0,0,0,.5);background:#000}
+ border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,205,140,.7);
+ box-shadow:0 16px 40px rgba(0,0,0,.55);background:#000}
 #phoneThumb[hidden]{display:none}
-#phoneThumb video{width:100%;height:100%;object-fit:cover;display:block}
-#phoneThumb span{position:absolute;left:0;right:0;bottom:0;padding:4px 8px;
- background:linear-gradient(transparent,rgba(0,0,0,.78));color:#fff;
- font-size:12px;font-weight:700}
-@media(max-width:640px){#phoneThumb{width:132px}}
+#phoneThumb video{width:100%;height:100%;object-fit:contain;display:block}
+#phoneThumb span{position:absolute;left:0;right:0;bottom:0;padding:16px 9px 7px;
+ background:linear-gradient(transparent,rgba(0,0,0,.85));color:#fff;
+ font-size:12.5px;font-weight:800;line-height:1.4}
+#phoneThumb .live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;
+ background:#3ddc74;box-shadow:0 0 8px rgba(61,220,116,.95);margin-right:6px}
+@media(max-width:640px){#phoneThumb{width:128px}}
+/* phone joined but no picture yet: explicit, never hidden in a fold */
+#mediaWait{position:fixed;left:14px;z-index:80;width:min(320px,calc(100vw - 28px));
+ bottom:max(calc(14px + env(safe-area-inset-bottom,0px)),calc(14px + var(--bottom-padding,0px)));
+ background:rgba(20,14,7,.94);color:#ffe9c9;border:1.5px solid rgba(255,180,90,.65);
+ border-radius:16px;padding:13px 15px;box-shadow:0 16px 40px rgba(0,0,0,.55);
+ font-size:14.5px;line-height:1.6;font-weight:700}
+#mediaWait[hidden]{display:none}
+#mediaWait b{display:block;font-size:16px;color:#fff;margin-bottom:2px}
+#mediaWait button{margin-top:9px;background:rgba(255,154,61,.18);color:#ffd9a0;
+ border:1px solid rgba(255,205,140,.55);border-radius:999px;padding:8px 16px;
+ font-size:13.5px;font-weight:900;cursor:pointer;min-height:40px}
+body[data-ux="sim"] #mediaWait{bottom:calc(204px + var(--safe-b,0px))}
+@media(max-width:640px){body[data-ux="sim"] #mediaWait{bottom:calc(188px + var(--safe-b,0px))}}
 /* ===== clean single-screen zones + folding controls (all modes) ===== */
 :root{--safe-b:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
  --safe-t:env(safe-area-inset-top,0px)}
@@ -2183,7 +2199,7 @@ body.tiles-mini #uxHud .v{font-size:34px}
 #rangeTR.shrunk{width:74px!important}
 #rangeTR.shrunk canvas{display:none}
 #rangeTR.shrunk .cap{margin:4px 0;font-size:11px}
-#phoneThumb{cursor:pointer;transition:width .3s var(--ease),opacity .3s;
+body[data-ux="sim"] #phoneThumb{cursor:pointer;transition:width .3s var(--ease),opacity .3s;
  bottom:calc(204px + var(--safe-b))!important;left:14px}
 #phoneThumb.shrunk{width:58px!important}
 #phoneThumb.shrunk span{display:none}
@@ -2234,7 +2250,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
  #rangeBR button{min-height:48px;padding:11px 18px!important}
  body.landing #startOverlay{padding-bottom:calc(238px + var(--safe-b))}
  #startBtn{width:min(380px,calc(100vw - 32px))}
- #phoneThumb{width:112px;left:8px;bottom:calc(188px + var(--safe-b))!important}
+ body[data-ux="sim"] #phoneThumb{width:112px;left:8px;bottom:calc(188px + var(--safe-b))!important}
  #phoneThumb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  #liveHud{left:8px;top:calc(64px + var(--safe-t));padding:8px 11px}
  #readyPill{top:calc(64px + var(--safe-t));bottom:auto;left:8px;transform:none}
@@ -2370,7 +2386,7 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
     <div class="ux-card" id="uxPh1">
       <div id="uxJoinedBanner" hidden></div>
       <h2>手機要架在哪裡？</h2>
-      <p class="sub">兩個位置都可以，選你今天想看的。之後想換，重新選就好。</p>
+      <p class="sub">兩個位置都可以，選你今天想看的。之後想換，重新選就好。<b>手機請直向架</b>，直向畫面才拍得到全身。</p>
       <div class="ux-pos">
         <button type="button" data-uxpos="dtl" aria-pressed="true">
           <svg width="120" height="74" viewBox="0 0 120 74" fill="none" aria-hidden="true"><path d="M8 37h104" stroke="#2dd4bf" stroke-width="2" stroke-dasharray="5 5"/><circle cx="72" cy="37" r="13" fill="#0f766e"/><text x="72" y="41" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">你</text><rect x="10" y="26" width="26" height="22" rx="5" fill="#172635" stroke="#fbbf24" stroke-width="2"/><text x="23" y="41" text-anchor="middle" fill="#eef6fb" font-size="10" font-weight="700">手機</text><path d="M96 37h14M104 31l7 6-7 6" stroke="#2dd4bf" stroke-width="2.5"/></svg>
@@ -2388,10 +2404,10 @@ body.idle-fade.playing[data-ux="sim"] #rangeTR{opacity:.38}
     </div>
     <div class="ux-card" id="uxPh2" hidden>
       <h2>把全身放進框框裡</h2>
-      <p class="sub">手機架穩、距離你約 3–4 公尺、鏡頭約腰部高。站到打球位置確認一次。</p>
+      <p class="sub"><b>手機直向架好</b>（不要橫放，直向才拍得到全身）、距離你約 3–4 公尺、鏡頭約腰部高。站到打球位置確認頭到腳都在框內。</p>
       <div class="ux-preview" id="uxPhPreview"></div>
       <div class="ux-checks" id="uxPhChecks">
-        <div data-k="cam"><span class="mk">…</span><span>鏡頭已開啟</span></div>
+        <div data-k="cam"><span class="mk">…</span><span>鏡頭已開啟（直向）</span></div>
         <div data-k="body"><span class="mk">…</span><span>全身入鏡（頭到腳都在畫面裡）</span></div>
       </div>
       <div class="ux-status warn" id="uxPhCamMsg" hidden></div>
@@ -3150,6 +3166,13 @@ $("rolePicker").addEventListener("click",function(e){
   syncPills();
 });
 $("btnGenCode").addEventListener("click",function(){
+  if(state.conn&&state.conn.role==="host"&&
+     (state.conn.phase==="joined"||state.conn.phase==="calling"||
+      state.conn.phase==="streaming")){
+    msg($("setupMsg"),"手機已連接場次 <b>"+esc(state.session)+
+      "</b>，連接中不換 PIN。要換場次請先讓手機離開。","warn");
+    return;
+  }
   var chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789", code="";
   for(var i=0;i<4;i++) code+=chars[Math.floor(Math.random()*chars.length)];
   $("fSession").value="MV-"+code; applySetup();
@@ -3615,9 +3638,16 @@ function startCamera(){
     return;
   }
   stopCameraStream();
+  /* portrait-first: a phone camera shoots upright so the whole body
+     fits head-to-toe; landscape only when the device itself is sideways */
+  var portraitDev=window.innerHeight>=window.innerWidth;
+  var vConstraints=portraitDev
+    ?{facingMode:{ideal:state.facing},width:{ideal:720},height:{ideal:1280},
+      aspectRatio:{ideal:9/16},frameRate:{ideal:60,max:60}}
+    :{facingMode:{ideal:state.facing},width:{ideal:1280},height:{ideal:720},
+      frameRate:{ideal:60,max:60}};
   navigator.mediaDevices.getUserMedia({
-    video:{facingMode:{ideal:state.facing},width:{ideal:1280},height:{ideal:720},
-      frameRate:{ideal:60,max:60}},audio:false
+    video:vConstraints,audio:false
   }).then(function(stream){
     var track=stream.getVideoTracks()[0];
     var st=track&&track.getSettings?track.getSettings():{};
@@ -3631,6 +3661,20 @@ function startCamera(){
     $("stageEmpty").classList.add("hidden");
     $("btnCamOff").disabled=false; $("btnFlip").disabled=false; $("btnRec").disabled=false;
     renderPlaylist(); startLoop();
+    fitStageAspect(video);
+    if(st.width&&st.height&&st.width>st.height&&
+       ((state.conn&&state.conn.role==="guest")||window.innerWidth<=900)){
+      /* landscape phone: say so and how to fix it, whichever way the
+         device was held when the camera opened */
+      var cmL=$("uxPhCamMsg");
+      if(cmL){cmL.hidden=false;
+        cmL.textContent="現在是橫向畫面。請把手機轉直向架好（直向才拍得到全身），轉好後會自動重新取直向畫面，或按「重新開啟相機」。";}
+      var phL=$("uxPhStatus");
+      if(phL&&state.conn&&state.conn.role==="guest"){
+        phL.className="ux-status warn";
+        phL.innerHTML="<b>現在是橫向畫面。</b>請把手機轉直向架好，直向才拍得到全身；轉好後會自動重新取直向畫面。";
+      }
+    }
     if(window.__onCameraReady)try{window.__onCameraReady(stream);}catch(e){}
     msg($("camMsg"),"鏡頭已開啟（"+(state.facing==="environment"?"後鏡頭":"前鏡頭")+
       (st.width?" · 實際速度 "+st.width+"×"+st.height+(st.frameRate?" · "+Math.round(st.frameRate)+" 格/秒":""):"")+
@@ -3641,6 +3685,15 @@ function startCamera(){
       :"無法開啟鏡頭（"+esc(err&&err.name||"原因不明")+"）。請確認沒有其他 App 正在用鏡頭，或改用上傳影片分析。";
     window.__camError=hint;
     msg($("camMsg"),"<b>"+hint+"</b>","bad");
+    if(state.conn&&state.conn.role==="guest"&&
+       (state.conn.phase==="joined"||state.conn.phase==="calling")){
+      var phE=$("uxPhStatus");
+      if(phE){phE.className="ux-status warn";
+        phE.innerHTML="<b>已加入，但相機還沒開。</b>"+esc(hint)+
+         " 處理好後按「開始傳送到電腦」，會自動傳送。";}
+      if(typeof guestSendCtrl==="function")
+        guestSendCtrl({type:"camera",on:false});
+    }
     var cm2=$("uxPhCamMsg");
     if(cm2){cm2.hidden=false;cm2.textContent=hint+" 處理好後按「重新開啟相機」。";}
   });
@@ -5686,8 +5739,38 @@ document.querySelectorAll("#placePicker button").forEach(function(b){
  });});
 function updateGuideBox(){
  var show=$("guideFrame").checked&&(state.mode==="camera"||state.mode==="file");
- $("guideBox").style.display=show?"block":"none";
+ var gb=$("guideBox");
+ gb.style.display=show?"block":"none";
+ /* portrait framing: narrow side margins, head-to-toe inside the frame */
+ var portrait=video.videoWidth&&video.videoHeight&&
+  video.videoHeight>video.videoWidth;
+ gb.style.inset=portrait?"4% 7%":"6% 18%";
+ var lbl=gb.querySelector("span");
+ if(lbl)lbl.textContent=portrait
+  ?"直向取景：頭到腳和球桿最高點都要在框內"
+  :"全身和球桿最高點都要拍進去";
 }
+/* stage follows the real video aspect: portrait stream gets a portrait
+   stage (contain, no crop/stretch); pose overlay is letterbox-aware */
+function fitStageAspect(vid){
+ function apply(){
+  if(!vid.videoWidth||!vid.videoHeight)return;
+  var w=vid.videoWidth,h=vid.videoHeight;
+  [["stage",vid===video],["remoteStage",vid.id==="remoteVideo"]]
+  .forEach(function(pair){
+   if(!pair[1])return;
+   var el=$(pair[0]);if(!el)return;
+   el.style.aspectRatio=w+" / "+h;
+   el.style.width=h>w
+     ?"min(100%, calc(72vh * "+w+" / "+h+"))":"100%";
+   el.style.margin="0 auto";
+  });
+  updateGuideBox();
+ }
+ vid.addEventListener("loadedmetadata",apply);
+ apply();
+}
+window.fitStageAspect=fitStageAspect;
 $("guideFrame").addEventListener("change",updateGuideBox);
 setInterval(updateGuideBox,1200);
 /* model switch + smoothing label */
@@ -5737,7 +5820,9 @@ var CONN_PROTO=2;
 state.conn={role:"",phase:"idle",code:"",peerId:"",hostId:"",error:"",errorKind:"",
  errorCode:"",signal:"",signalIdx:0,regIds:{},guestTry:0,guestTries:0,
  attempt:0,joinedPos:"",streaming:false,oldHost:false,channels:{},
- transport:"",peerPlanDone:false,lastHostErr:null,recoverWait:0};
+ transport:"",peerPlanDone:false,lastHostErr:null,recoverWait:0,
+ media:{},mediaOk:false,joinedAt:0,streamAt:0,callAt:0,callRetries:0,
+ guestCamera:"",needMediaAt:0,autoCamTried:false};
 var connLog=[];
 var connGen=0; /* stale peer events from a destroyed attempt are ignored */
 function clog(m){
@@ -5871,11 +5956,22 @@ function loadPeerThen(onOk,where){
   document.head.appendChild(sc);
  })(0);
 }
+/* Media must survive NATs where the data channel connects but video does
+   not: STUN first, then TURN relays (PeerJS relay + public OpenRelay on
+   80/443/443-TLS for restrictive networks). ICE still prefers direct
+   host/srflx paths; relay is only the fallback. */
 var ICE_OPTS={config:{iceServers:[
  {urls:"stun:stun.l.google.com:19302"},
  {urls:"stun:stun1.l.google.com:19302"},
- {urls:"turn:0.peerjs.com:3478",username:"peerjs",credential:"peerjsp"}
-],sdpSemantics:"unified-plan"}};
+ {urls:"stun:stun.cloudflare.com:3478"},
+ {urls:"turn:0.peerjs.com:3478",username:"peerjs",credential:"peerjsp"},
+ {urls:"turn:openrelay.metered.ca:80",username:"openrelayproject",
+  credential:"openrelayproject"},
+ {urls:"turn:openrelay.metered.ca:443",username:"openrelayproject",
+  credential:"openrelayproject"},
+ {urls:"turns:openrelay.metered.ca:443",username:"openrelayproject",
+  credential:"openrelayproject"}
+],iceCandidatePoolSize:4,sdpSemantics:"unified-plan"}};
 /* Signaling servers, tried in order on both sides. The host stays on the
    first server that accepts its registration; the phone walks the same
    list, so the two always meet. A self-hosted PeerServer can be injected
@@ -5918,6 +6014,7 @@ function ensureDiag(){
   '<pre class="cd-log" id="connDiagLog"></pre>'+
   '<div class="cd-btns">'+
   '<button type="button" id="connDiagRetry">重試連接</button>'+
+  '<button type="button" id="connDiagMediaTest">影像自我測試</button>'+
   '<button type="button" id="connDiagCopy">複製診斷紀錄</button>'+
   '<button type="button" id="connDiagHost">這台改當主畫面</button>'+
   '<button type="button" id="connDiagPhone">這台改當手機相機</button>'+
@@ -5935,6 +6032,17 @@ function ensureDiag(){
  $("connDiagRetry").addEventListener("click",function(){
   if(state.conn.role==="guest")$("btnPhoneConnect").click();
   else $("btnHostListen").click();
+ });
+ $("connDiagMediaTest").addEventListener("click",function(){
+  var msgEl=$("connDiagMsg");
+  msgEl.textContent="影像自我測試中（模擬手機晚開相機）…";
+  mediaSelfTest().then(function(r){
+   msgEl.textContent=r;
+   clog("影像自我測試："+r);renderDiag();
+  }).catch(function(e){
+   msgEl.textContent="影像自我測試失敗："+e.message;
+   clog("影像自我測試失敗："+e.message);renderDiag();
+  });
  });
  $("connDiagCopy").addEventListener("click",function(){
   var text=diagText();
@@ -5970,6 +6078,7 @@ function diagText(){
    return k+"="+c.channels[k];}).join("；")||"—"),
   "已註冊 id："+(Object.keys(c.regIds||{}).filter(function(k){return c.regIds[k];}).join(", ")||"—"),
   "連接程式來源："+(peerLoad.src||(typeof Peer!=="undefined"?"已載入":"未載入")),
+  "影像狀態："+mediaSummaryText(),
   "裝置："+deviceInfo(),
   c.error?("錯誤："+c.error+(c.errorCode?"（代碼 "+c.errorCode+"）":"")):"",
   "---- 步驟紀錄 ----"].concat(connLog).join("\n");
@@ -5989,6 +6098,7 @@ function renderDiag(){
      k==="alias"?"PeerJS 備援 id":"備援 MQTT";}).join("、")||"尚未註冊成功"],
   ["加入通道",c.transport||"—"],
   ["連接程式",peerLoad.src||(typeof Peer!=="undefined"?"已載入":"未載入")]];
+ mediaDiagRows().forEach(function(r){rows.push(r);});
  Object.keys(c.channels||{}).forEach(function(k){
   rows.push(["通道 · "+k,c.channels[k]]);
  });
@@ -6016,6 +6126,98 @@ function openDiag(){
  var c=$("connDiagClose");if(c)c.focus({preventScroll:true});
 }
 window.ConnDiag={open:openDiag,close:closeDiag,log:clog,text:diagText};
+/* Loopback proof of the media path: host offers recvonly + data channel,
+   phone answers BEFORE its camera opens (inactive m-line), then the
+   camera track arrives late and renegotiates. Passes only when the host
+   decodes real frames. Independent PCs: never touches the live session. */
+function mediaSelfTest(){
+ return new Promise(function(resolve,reject){
+  var host,guest,iv=null,done=false;
+  function finish(ok,text){
+   if(done)return;done=true;
+   clearInterval(iv);
+   try{host&&host.close();}catch(e){}
+   try{guest&&guest.close();}catch(e){}
+   if(ok)resolve(text);else reject(new Error(text));
+  }
+  setTimeout(function(){
+   finish(false,"逾時，host 未收到畫面格");
+  },15000);
+  try{
+   host=new RTCPeerConnection();guest=new RTCPeerConnection();
+  }catch(e){finish(false,"此瀏覽器不支援 WebRTC");return;}
+  host.onicecandidate=function(e){
+   if(e.candidate)guest.addIceCandidate(e.candidate).catch(function(){});};
+  guest.onicecandidate=function(e){
+   if(e.candidate)host.addIceCandidate(e.candidate).catch(function(){});};
+  var trackSeen=false;
+  host.ontrack=function(e){trackSeen=true;};
+  host.createDataChannel("ctrl");
+  host.addTransceiver("video",{direction:"recvonly"});
+  var canvas=document.createElement("canvas");
+  canvas.width=360;canvas.height=640;
+  var ctx=canvas.getContext("2d"),n=0;
+  iv=setInterval(function(){
+   ctx.fillStyle="hsl("+((n+=12)%360)+",80%,45%)";
+   ctx.fillRect(0,0,360,640);
+  },50);
+  host.createOffer().then(function(offer){
+   return host.setLocalDescription(offer).then(function(){
+    return guest.setRemoteDescription(offer);});
+  }).then(function(){
+   var tr=guest.getTransceivers()[0];
+   if(tr)try{tr.direction="sendonly";}catch(e){}
+   return guest.createAnswer(); /* camera not open yet */
+  }).then(function(ans){
+   return guest.setLocalDescription(ans).then(function(){
+    return host.setRemoteDescription(ans);});
+  }).then(function(){
+   return new Promise(function(r){setTimeout(r,600);});
+  }).then(function(){
+   /* camera opens late: attach + renegotiate, like mqttSendCamera */
+   var stream=canvas.captureStream(20);
+   var tr=guest.getTransceivers()[0];
+   try{tr.direction="sendonly";}catch(e){}
+   return tr.sender.replaceTrack(stream.getVideoTracks()[0])
+    .then(function(){return guest.createOffer();});
+  }).then(function(offer){
+   return guest.setLocalDescription(offer).then(function(){
+    return host.setRemoteDescription(offer);});
+  }).then(function(){
+   return host.createAnswer();
+  }).then(function(ans){
+   return host.setLocalDescription(ans).then(function(){
+    return guest.setRemoteDescription(ans);});
+  }).then(function(){
+   var tries=0;
+   (function poll(){
+    host.getStats().then(function(stats){
+     var bytes=0,frames=0,w=0,h=0;
+     stats.forEach(function(v){
+      if(v.type==="inbound-rtp"&&v.kind==="video"){
+       bytes=v.bytesReceived;frames=v.framesDecoded;
+       w=v.frameWidth||0;h=v.frameHeight||0;
+      }
+     });
+     if(frames>5&&bytes>0){
+      finish(true,"通過：host 已收到影像軌並解碼 "+frames+" 格（"+
+       w+"×"+h+"，"+Math.round(bytes/1024)+" KB），相機晚開重新協商正常");
+      return;
+     }
+     if(++tries>40){
+      finish(false,"host 未解碼畫面格（track="+(trackSeen?"有":"無")+
+       "，bytes="+bytes+"，host ICE="+host.iceConnectionState+
+       "，手機 ICE="+guest.iceConnectionState+
+       "；ICE 連不上多半是此環境擋 UDP）");
+      return;
+     }
+     setTimeout(poll,250);
+    }).catch(function(e){finish(false,e.message);});
+   })();
+  }).catch(function(e){finish(false,e.message);});
+ });
+}
+window.__mediaSelfTest=mediaSelfTest;
 /* ---- every drawer/panel/fold can be folded away: Esc closes the topmost,
    clicking outside closes the dock. (Menu/detail/modals also keep their
    own close buttons and scrims.) ---- */
@@ -6087,14 +6289,25 @@ function ensureThumb(){
  document.body.appendChild(thumbEl);
  return thumbEl;
 }
+var thumbStream=null,thumbPosLabel="";
 function showThumb(stream,posLabel){
  var t=ensureThumb(),v=t.querySelector("video");
- v.srcObject=stream;
+ thumbStream=stream;thumbPosLabel=posLabel||"";
+ v.muted=true;v.playsInline=true;v.setAttribute("playsinline","");
+ if(v.srcObject!==stream)v.srcObject=stream;
  var p=v.play();if(p&&p.catch)p.catch(function(){});
+ t.classList.remove("shrunk");
  t.hidden=false;
+ hideMediaWait();
+ function fit(){
+  if(v.videoWidth&&v.videoHeight)
+   t.style.aspectRatio=v.videoWidth+" / "+v.videoHeight;
+ }
+ v.onloadedmetadata=fit;fit();
  thumbStats={frames:0,at:0};
  clearInterval(thumbTimer);
  thumbTimer=setInterval(function(){
+  fit();
   var fps=null;
   try{
    if(v.getVideoPlaybackQuality){
@@ -6104,19 +6317,169 @@ function showThumb(stream,posLabel){
     thumbStats={frames:q.totalVideoFrames,at:now};
    }
   }catch(e){}
-  if(fps==null||!isFinite(fps)||fps<0){
-   var tr=stream.getVideoTracks&&stream.getVideoTracks()[0];
-   var st=tr&&tr.getSettings?tr.getSettings():{};
-   fps=st.frameRate?Math.round(st.frameRate):null;
-  }
+  var m=state.conn.media||{};
+  if((fps==null||!isFinite(fps)||fps<0)&&m.fps)fps=m.fps;
+  var res=(v.videoWidth&&v.videoHeight)?(v.videoWidth+"×"+v.videoHeight)
+   :(m.res||"");
   var lbl=$("phoneThumbLabel");
-  if(lbl)lbl.textContent=posLabel+"相機 · 已連接"+(fps?" · "+fps+" fps":"");
+  if(lbl)lbl.innerHTML='<i class="live-dot"></i>'+esc(thumbPosLabel)+
+   "相機 · 即時影像"+(res?" · "+res:"")+(fps?" · "+fps+" fps":"");
  },1000);
 }
 function hideThumb(){
  if(thumbEl){thumbEl.hidden=true;
   var v=thumbEl.querySelector("video");if(v)v.srcObject=null;}
+ thumbStream=null;
  clearInterval(thumbTimer);
+}
+/* joined but no picture: say so plainly, with the phone-side next step */
+var mediaWaitEl=null;
+function ensureMediaWait(){
+ if(mediaWaitEl)return mediaWaitEl;
+ mediaWaitEl=document.createElement("div");
+ mediaWaitEl.id="mediaWait";mediaWaitEl.hidden=true;
+ mediaWaitEl.setAttribute("role","status");
+ mediaWaitEl.innerHTML='<b id="mediaWaitTitle">手機已加入 · 等待影像</b>'+
+  '<span id="mediaWaitBody">手機相機開好後，畫面會自動傳到這裡。</span><br>'+
+  '<button type="button" id="mediaWaitDiag">連接診斷（看影像卡在哪）</button>';
+ document.body.appendChild(mediaWaitEl);
+ $("mediaWaitDiag").addEventListener("click",function(){openDiag();});
+ return mediaWaitEl;
+}
+function showMediaWait(){
+ var c=state.conn;
+ if(c.role!=="host"||c.streaming)return;
+ var el=ensureMediaWait();
+ var waited=c.joinedAt?Math.round((Date.now()-c.joinedAt)/1000):0;
+ var body=waited<6
+  ?"手機相機開好後，畫面會自動傳到這裡，不用再按什麼。"
+  :"已等 "+waited+" 秒還沒收到畫面。請看手機：相機權限要允許、畫面要停在「開始傳送」那一步"+
+   "（沒傳就按「開始傳送到電腦」），手機與電腦連同一個 Wi-Fi、關 VPN。"+
+   (c.guestCamera==="off"?"手機回報相機還沒開。":"");
+ var b=$("mediaWaitBody");
+ if(b&&b.textContent!==body)b.textContent=body;
+ el.hidden=false;
+}
+function hideMediaWait(){if(mediaWaitEl)mediaWaitEl.hidden=true;}
+/* ---------- media state: tracks / ICE / bytes, for UI + diagnostics --- */
+function activeMediaPc(){
+ var c=state.conn;
+ if(c.transport&&c.transport.indexOf("MQTT")===0){
+  if(c.role==="host"&&typeof mqttHost!=="undefined"&&mqttHost&&mqttHost.pc)
+   return mqttHost.pc;
+  if(c.role==="guest"&&typeof mqttGuest!=="undefined"&&mqttGuest&&mqttGuest.pc)
+   return mqttGuest.pc;
+ }
+ if(state.hostCall&&state.hostCall.peerConnection)
+  return state.hostCall.peerConnection;
+ if(state.call&&state.call.peerConnection)return state.call.peerConnection;
+ if(typeof mqttHost!=="undefined"&&mqttHost&&mqttHost.pc)return mqttHost.pc;
+ if(typeof mqttGuest!=="undefined"&&mqttGuest&&mqttGuest.pc)return mqttGuest.pc;
+ return null;
+}
+function trackDesc(track){
+ if(!track)return "無";
+ var st=track.getSettings?track.getSettings():{};
+ return track.kind+" · "+track.readyState+(track.muted?" · muted":"")+
+  (st.width?" · "+st.width+"×"+st.height:"")+
+  (st.frameRate?" · "+Math.round(st.frameRate)+"fps":"");
+}
+function mediaSummaryText(){
+ var c=state.conn,m=c.media||{};
+ var bits=[c.streaming?"影像傳送中":(c.phase==="joined"||c.phase==="calling")
+  ?"已連接 · 等待影像":"尚無影像"];
+ if(m.res)bits.push(m.res);
+ if(m.fps)bits.push(m.fps+" fps");
+ if(m.ice)bits.push("ICE "+m.ice);
+ if(m.cand)bits.push("路徑 "+m.cand);
+ if(m.bytesIn!=null)bits.push("已收 "+Math.round(m.bytesIn/1024)+" KB");
+ if(m.bytesOut!=null)bits.push("已送 "+Math.round(m.bytesOut/1024)+" KB");
+ return bits.join(" · ");
+}
+function mediaDiagRows(){
+ var c=state.conn,m=c.media||{},rows=[];
+ rows.push(["影像",mediaSummaryText()]);
+ rows.push(["本機影像軌",m.localTrack||(state.stream
+  ?trackDesc(state.stream.getVideoTracks()[0]):"無（相機未開）")]);
+ rows.push(["遠端影像軌",m.remoteTrack||"無（主畫面尚未收到）"]);
+ rows.push(["ICE 狀態",(m.ice||"—")+" / 連線 "+(m.connState||"—")+
+  (m.cand?" · 候選 "+m.cand:"")]);
+ rows.push(["影像流量","收 "+(m.bytesIn==null?"—":Math.round(m.bytesIn/1024)+" KB")+
+  (m.framesIn!=null?"（"+m.framesIn+" 格）":"")+
+  " · 送 "+(m.bytesOut==null?"—":Math.round(m.bytesOut/1024)+" KB")+
+  (m.framesOut!=null?"（"+m.framesOut+" 格）":"")]);
+ return rows;
+}
+function collectMediaStats(){
+ var pc=activeMediaPc(),c=state.conn,m=c.media||(c.media={});
+ if(state.stream)m.localTrack=trackDesc(state.stream.getVideoTracks()[0]);
+ if(!pc){return;}
+ m.ice=pc.iceConnectionState;m.connState=pc.connectionState;
+ try{
+  var senders=pc.getSenders?pc.getSenders():[];
+  var sv=senders.filter(function(x){return x.track&&x.track.kind==="video";})[0];
+  if(sv&&c.role==="guest")m.localTrack=trackDesc(sv.track);
+  var receivers=pc.getReceivers?pc.getReceivers():[];
+  var rv=receivers.filter(function(x){return x.track&&x.track.kind==="video";})[0];
+  if(rv)m.remoteTrack=trackDesc(rv.track);
+ }catch(e){}
+ if(!pc.getStats)return;
+ pc.getStats().then(function(stats){
+  var byId={};
+  stats.forEach(function(v){byId[v.id]=v;});
+  stats.forEach(function(v){
+   if(v.type==="inbound-rtp"&&v.kind==="video"){
+    m.bytesIn=v.bytesReceived;m.framesIn=v.framesDecoded;
+    if(v.frameWidth)m.res=v.frameWidth+"×"+v.frameHeight;
+    if(v.framesPerSecond)m.fps=Math.round(v.framesPerSecond);
+   }
+   if(v.type==="outbound-rtp"&&v.kind==="video"){
+    m.bytesOut=v.bytesSent;m.framesOut=v.framesEncoded;
+    if(v.frameWidth&&!m.res)m.res=v.frameWidth+"×"+v.frameHeight;
+    if(v.framesPerSecond&&c.role==="guest")m.fps=Math.round(v.framesPerSecond);
+   }
+   if(v.type==="candidate-pair"&&(v.selected||v.nominated)&&
+      v.state==="succeeded"){
+    var lc=byId[v.localCandidateId],rc=byId[v.remoteCandidateId];
+    if(lc||rc)m.cand=((lc&&lc.candidateType)||"?")+"→"+
+     ((rc&&rc.candidateType)||"?");
+   }
+  });
+  renderDiag();
+ }).catch(function(){});
+}
+/* 1s media watchdog: stats, no-picture hint, host asks phone to (re)send */
+setInterval(function(){
+ var c=state.conn;
+ if(c.role!=="host"&&c.role!=="guest")return;
+ if(c.phase==="joined"||c.phase==="calling"||c.phase==="streaming")
+  collectMediaStats();
+ if(c.role==="host"&&(c.phase==="joined"||c.phase==="calling")&&!c.streaming){
+  showMediaWait();
+  var now=Date.now();
+  if(c.joinedAt&&now-c.joinedAt>6000&&now-(c.needMediaAt||0)>9000){
+   c.needMediaAt=now;
+   clog("手機已加入但影像未到（"+Math.round((now-c.joinedAt)/1000)+
+    " 秒），請手機開始/重新傳送");
+   hostSendCtrl({type:"need-media",v:CONN_PROTO});
+  }
+ }else if(c.role==="host"&&c.streaming)hideMediaWait();
+},1000);
+function hostSendCtrl(obj){
+ var sent=false;
+ try{if(state.hostConn&&state.hostConn.open){
+  state.hostConn.send(obj);sent=true;}}catch(e){}
+ try{if(typeof mqttHost!=="undefined"&&mqttHost&&mqttHost.dc&&
+  mqttHost.dc.readyState==="open"){
+  mqttHost.dc.send(JSON.stringify(obj));sent=true;}}catch(e){}
+ return sent;
+}
+function guestSendCtrl(obj){
+ var sent=false;
+ try{if(state.guestConn&&state.guestConn.open){
+  state.guestConn.send(obj);sent=true;}}catch(e){}
+ try{if(mqttSendCtrl(obj))sent=true;}catch(e){}
+ return sent;
 }
 /* ---------- shared UI sync ---------- */
 function syncConnUi(){
@@ -6125,7 +6488,8 @@ function syncConnUi(){
  if(c.role==="host"){
   if(wait)wait.textContent=
    c.phase==="waiting"?"等待手機連接中…（手機連上會自動下一步）":
-   c.phase==="joined"||c.phase==="streaming"?"手機已連上":
+   c.phase==="streaming"?"手機已連上 · 影像傳送中":
+   c.phase==="joined"||c.phase==="calling"?"手機已加入 · 等待影像":
    c.phase==="failed"?"重新開始等待手機連接":"正在建立連接…";
   if(pc){
    if(c.phase==="loading"||c.phase==="registering"){
@@ -6134,12 +6498,13 @@ function syncConnUi(){
    }else if(c.phase==="waiting"){
     pc.className="ux-status warn";
     pc.textContent="已就緒，正在等手機。用手機掃 QR 碼，或在手機首頁輸入 PIN "+c.code+"。";
-   }else if(c.phase==="joined"){
-    pc.className="ux-status";
-    pc.textContent="手機已加入這次練習，等待相機畫面傳進來…";
+   }else if(c.phase==="joined"||c.phase==="calling"){
+    pc.className="ux-status warn";
+    pc.textContent="手機已加入這次練習，等待相機畫面傳進來…畫面到達後左下角會出現即時影像。";
    }else if(c.phase==="streaming"){
     pc.className="ux-status";
-    pc.textContent="手機畫面正在傳送，可以開始揮桿。";
+    pc.textContent="手機畫面正在傳送"+(c.media&&c.media.res?"（"+c.media.res+
+     (c.media.fps?" · "+c.media.fps+" fps":"")+"）":"")+"，可以開始揮桿。";
    }else if(c.phase==="failed"){
     pc.className="ux-status warn";
     pc.innerHTML="<b>連接服務失敗：</b>"+esc(c.error)+" 按「重新開始等待」重試，或打開連接診斷截圖。";
@@ -6148,10 +6513,10 @@ function syncConnUi(){
  }
  if(c.role==="guest"){
   if(send)send.textContent=
-   c.phase==="streaming"?"已連接，正在傳送畫面":
+   c.phase==="streaming"?"已連接，電腦已收到畫面":
    c.phase==="failed"?"重試連接電腦":
-   c.phase==="joined"?(state.stream?"開始傳送到電腦":"已加入，開相機後自動傳送"):
-   c.phase==="calling"?"影像連接中…":
+   c.phase==="joined"?(state.stream?"開始傳送到電腦":"已加入，正在開啟相機…"):
+   c.phase==="calling"?"影像傳送中，等電腦確認…":
    (c.phase==="loading"||c.phase==="registering"||c.phase==="connecting")?"連接中…":
    "開始傳送到電腦";
   if(ph){
@@ -6167,13 +6532,13 @@ function syncConnUi(){
     ph.className="ux-status";
     ph.innerHTML="<b>已加入這次練習 "+esc(c.code)+
      (c.oldHost?"（主畫面是舊版，未回確認，仍繼續）":"，主畫面已確認收到")+
-     "。</b>"+(state.stream?"正在建立影像傳送…":"開啟相機後會自動傳送畫面。");
+     "。</b>"+(state.stream?"正在建立影像傳送…":"正在自動開啟相機，開好就自動傳送；若跳出權限詢問請按允許。");
    }else if(c.phase==="calling"){
     ph.className="ux-status warn";
-    ph.textContent="已加入 "+c.code+"，相機畫面連接中…手機與電腦同一個 Wi-Fi 最穩。";
+    ph.textContent="已加入 "+c.code+"，影像傳送中，正在等電腦確認收到畫面…手機與電腦同一個 Wi-Fi 最穩。";
    }else if(c.phase==="streaming"){
     ph.className="ux-status";
-    ph.innerHTML="<b>正在傳送畫面，已連上電腦。</b>把手機架穩不用再碰它，球路和數據會出現在電腦畫面。";
+    ph.innerHTML="<b>電腦已收到畫面，正在傳送。</b>把手機架穩不用再碰它，球路和數據會出現在電腦畫面。";
    }else if(c.phase==="failed"){
     ph.className="ux-status warn";
     ph.innerHTML="<b>連接失敗：</b>"+esc(c.error)+" 處理好後按「重試連接電腦」，或打開連接診斷截圖。";
@@ -6231,11 +6596,21 @@ function startHost(attempt,signalIdx){
  var code=normalizePin(state.session);
  state.session=code;
  var c=state.conn;
+ if(c.role==="host"&&c.code&&code!==c.code&&
+    (c.phase==="joined"||c.phase==="calling"||c.phase==="streaming")){
+  /* one global session: mode switches never rebuild the host or
+     change the PIN under a connected phone */
+  clog("手機已在場次 "+c.code+"，忽略換 PIN（"+code+"），連接保持不變");
+  state.session=c.code;$("fSession").value=c.code;
+  syncConnUi();return;
+ }
  if(c.role==="host"&&c.code===code&&
-    (c.phase==="waiting"||c.phase==="joined"||c.phase==="streaming"||
-     c.phase==="registering")){
+    (c.phase==="waiting"||c.phase==="joined"||c.phase==="calling"||
+     c.phase==="streaming"||c.phase==="registering")){
   clog("主畫面已在"+(PHASE_ZH[c.phase]||c.phase)+"，不重複註冊");
   mqttHostStart(code);
+  if(c.streaming&&thumbStream)showThumb(thumbStream,thumbPosLabel);
+  else if(c.phase==="joined"||c.phase==="calling")showMediaWait();
   syncConnUi();return;
  }
  var prevCode=c.code;
@@ -6405,12 +6780,13 @@ function startHostAlias(code,signalIdx,gen){
 }
 function markHostJoined(pos,ua){
  var c=state.conn;
+ if(!c.joinedAt||c.phase==="waiting")c.joinedAt=Date.now();
  c.joinedPos=pos;
  var other=pos==="front"?"back":"front";
  state.devices[pos]="已連接（手機已加入，等待相機畫面 · "+(ua||"手機")+"）";
  if(state.devices[other].indexOf("已連接")<0)
   state.devices[other]="連接中（等待第二支手機）";
- if(c.phase!=="streaming")setPhase("joined");
+ if(c.phase!=="streaming"){setPhase("joined");showMediaWait();}
  renderDevices("<b>手機已加入這次練習</b>："+(pos==="front"?"正面":"後方")+
   "相機 · "+esc(ua||"")+"。等手機開啟相機，畫面就會傳進來。");
 }
@@ -6421,10 +6797,15 @@ function hostCtrlData(data,sendFn,source){
   clog("收到加入訊息：位置 "+pos+"，協定 v"+(data.v||1)+"，"+
    (data.ua||"")+"（通道 "+source+"）");
   var c=state.conn;
-  if((c.phase==="joined"||c.phase==="streaming")&&c.transport&&
-     c.transport!==source)
+  if((c.phase==="joined"||c.phase==="calling"||c.phase==="streaming")&&
+     c.transport&&c.transport!==source){
    clog("已有手機由 "+c.transport+" 加入，忽略 "+source+" 的重複加入");
-  else c.transport=source;
+   try{sendFn({type:"welcome",v:CONN_PROTO,session:state.conn.code,
+    position:pos});}catch(e){}
+   return true;
+  }
+  c.transport=source;
+  if(data.camera)c.guestCamera=data.camera;
   markHostJoined(pos,data.ua);
   try{sendFn({type:"welcome",v:CONN_PROTO,session:state.conn.code,
    position:pos});}catch(e){}
@@ -6436,38 +6817,93 @@ function hostCtrlData(data,sendFn,source){
   if(state.conn.phase!=="streaming")markHostJoined(pos2,data.ua);
   else state.conn.joinedPos=pos2;
  }
+ if(data.type==="camera"){
+  state.conn.guestCamera=data.on?"on":"off";
+  clog("手機回報相機："+(data.on?"已開啟"+(data.w?"（"+data.w+"×"+data.h+"）":"")
+   :"尚未開啟"));
+  if(!state.conn.streaming)showMediaWait();
+ }
  if(data.type==="imu"){state.devices.imu="已連接（感測摘要）";renderDevices();}
  if(data.type==="ping"){try{sendFn({type:"pong",v:CONN_PROTO});}catch(e){}}
  return false;
 }
 function onHostStream(stream,source){
- clog("手機影像串流已到達（通道 "+(source||"PeerJS 雲端")+"）");
+ clog("手機影像軌已到達（通道 "+(source||"PeerJS 雲端")+"），等第一格畫面");
  if(source)state.conn.transport=source;
- var rv=$("remoteVideo");rv.srcObject=stream;
+ var rv=$("remoteVideo");rv.muted=true;rv.playsInline=true;
+ rv.setAttribute("playsinline","");
+ if(rv.srcObject!==stream)rv.srcObject=stream;
  var rp=rv.play();if(rp&&rp.catch)rp.catch(function(){});
  $("remoteStage").style.display="block";
+ if(window.fitStageAspect){fitStageAspect(rv);fitStageAspect(video);}
  var pos=state.conn.joinedPos||"back";
  $("remoteLabel").textContent="手機即時畫面 · "+(pos==="front"?"正面":"後方")+"相機";
  showThumb(stream,pos==="front"?"正面":"後方");
  initPose();
  state.mode="camera";state.curIdx=-1;
- video.removeAttribute("src");video.srcObject=stream;video.muted=true;
+ video.removeAttribute("src");
+ if(video.srcObject!==stream)video.srcObject=stream;
+ video.muted=true;video.playsInline=true;
  var vp=video.play();if(vp&&vp.catch)vp.catch(function(){});
  $("stageEmpty").classList.add("hidden");
  $("autoSwingOn").checked=true;
  startLoop();
- state.conn.streaming=true;
- state.devices[pos]="已連接（正在傳送畫面）";
- setPhase("streaming");
- renderDevices("<b>相機正在傳送畫面。</b>電腦已開始分析姿勢和自動偵測揮桿，玩家揮桿後球會自動飛出。");
+ var track=stream.getVideoTracks&&stream.getVideoTracks()[0];
+ if(track){
+  state.conn.media.remoteTrack=trackDesc(track);
+  track.onended=function(){
+   clog("手機影像軌已結束");
+   onHostStreamEnded();
+  };
+  track.onmute=function(){clog("手機影像軌 muted（暫無畫面）");};
+  track.onunmute=function(){clog("手機影像軌 unmuted");confirmHostMedia(stream);};
+ }
+ /* streaming is only claimed once real frames arrive; the phone is told
+    the same moment, so both screens agree */
+ var confirmed=false;
+ function confirmHostMedia(st){
+  if(confirmed&&state.conn.streaming)return;
+  var w=rv.videoWidth||video.videoWidth||0;
+  var h=rv.videoHeight||video.videoHeight||0;
+  confirmed=true;
+  state.conn.streaming=true;state.conn.streamAt=Date.now();
+  state.conn.mediaOk=true;
+  if(w)state.conn.media.res=w+"×"+h;
+  hideMediaWait();
+  state.devices[pos]="已連接（正在傳送畫面）";
+  setPhase("streaming");
+  clog("主畫面已收到影像"+(w?"（"+w+"×"+h+"）":"")+"，通知手機確認");
+  hostSendCtrl({type:"media-ok",v:CONN_PROTO,w:w,h:h});
+  renderDevices("<b>相機正在傳送畫面。</b>電腦已開始分析姿勢和自動偵測揮桿，玩家揮桿後球會自動飛出。");
+ }
+ state.conn._confirmMedia=confirmHostMedia;
+ var tries=0;
+ (function waitFrame(){
+  if(state.conn.streaming)return;
+  if((rv.videoWidth&&rv.readyState>=2)||(video.videoWidth&&video.readyState>=2)){
+   confirmHostMedia(stream);return;
+  }
+  if(++tries===40){
+   clog("影像軌到達 10 秒仍無畫面格（readyState "+rv.readyState+
+    "），請手機重新傳送");
+   showMediaWait();
+   hostSendCtrl({type:"need-media",v:CONN_PROTO});
+  }
+  if(tries>240)return; /* 60s: watchdog keeps asking via need-media */
+  setTimeout(waitFrame,tries>40?500:250);
+ })();
+ if(rv.requestVideoFrameCallback)
+  rv.requestVideoFrameCallback(function(){confirmHostMedia(stream);});
 }
 function onHostStreamEnded(){
  hideThumb();
- state.conn.streaming=false;
- if(state.conn.phase==="streaming"){
+ state.conn.streaming=false;state.conn.mediaOk=false;
+ if(state.conn.phase==="streaming"||state.conn.phase==="calling"){
   var pos=state.conn.joinedPos||"back";
   state.devices[pos]="已連接（手機已加入，等待相機畫面）";
+  state.conn.joinedAt=Date.now();
   setPhase("joined");
+  showMediaWait();
   renderDevices("影像傳送已停止，手機仍在場次中。手機重新按「開始傳送到電腦」即可恢復。");
  }
 }
@@ -6507,6 +6943,19 @@ function onHostCall(call,isAlias){
  clog("收到手機影像通話："+call.peer+(isAlias?"（經備援 id）":""));
  call.answer();
  state.hostCall=call;
+ try{
+  var hpc=call.peerConnection;
+  if(hpc){
+   hpc.addEventListener("iceconnectionstatechange",function(){
+    clog("主畫面影像 ICE 狀態："+hpc.iceConnectionState);
+    state.conn.media.ice=hpc.iceConnectionState;renderDiag();
+   });
+   hpc.addEventListener("connectionstatechange",function(){
+    clog("主畫面影像連線狀態："+hpc.connectionState);
+    state.conn.media.connState=hpc.connectionState;renderDiag();
+   });
+  }
+ }catch(e){}
  call.on("stream",function(stream){
   try{
    var pc2=call.peerConnection;
@@ -6568,8 +7017,9 @@ function startGuest(attempt){
  }
  state.session=code;
  var pos=guestPos();
- if(attempt===0&&c.role==="guest"&&c.code===code&&state.peer&&
-    !state.peer.destroyed&&
+ if(attempt===0&&c.role==="guest"&&c.code===code&&
+    ((state.peer&&!state.peer.destroyed)||
+     (c.transport&&c.transport.indexOf("MQTT")===0))&&
     (c.phase==="joined"||c.phase==="calling"||c.phase==="streaming"||
      c.phase==="connecting"||c.phase==="registering")){
   clog("手機已在"+(PHASE_ZH[c.phase]||c.phase)+"，不重複連接");
@@ -6577,6 +7027,9 @@ function startGuest(attempt){
   else if(c.phase==="joined"&&!state.stream){
    clog("已加入但相機未開，開啟相機後自動傳送");
    startCamera();
+  }else if(c.phase==="calling"&&state.stream){
+   clog("影像傳送中但未獲電腦確認，重新傳送");
+   c.callAt=0;placeGuestCall();
   }
   syncConnUi();return;
  }
@@ -6645,7 +7098,7 @@ function startGuest(attempt){
    clearTimeout(guestTimers.conn);
    clog("資料通道已開啟，送出加入訊息（協定 v"+CONN_PROTO+"）");
    try{conn.send({type:"hello",v:CONN_PROTO,position:pos,
-    ua:deviceInfo(),session:code});}catch(e){}
+    ua:deviceInfo(),session:code,camera:state.stream?"on":"off"});}catch(e){}
    guestTimers.ack=setTimeout(function(){
     if(state.conn.phase!=="connecting")return;
     clog("主畫面未回確認（舊版主畫面），仍視為已加入");
@@ -6654,6 +7107,7 @@ function startGuest(attempt){
   });
   conn.on("data",function(data){
    if(!data)return;
+   guestCtrlData(data);
    if(data.type==="welcome"){
     clearTimeout(guestTimers.ack);
     clog("主畫面已確認加入（協定 v"+(data.v||1)+"）");
@@ -6747,6 +7201,40 @@ function guestAttemptFailed(err,attempt,plan){
   failGuest(err,"手機");
  }
 }
+function guestCtrlData(data){
+ if(!data)return;
+ var c=state.conn;
+ if(data.type==="media-ok"){
+  clearTimeout(guestTimers.call);
+  if(typeof mqttGuest!=="undefined"&&mqttGuest)
+   clearTimeout(mqttGuest.callTimer);
+  c.mediaOk=true;c.streaming=true;c.callRetries=0;
+  if(data.w)c.media.res=data.w+"×"+data.h;
+  var pos=c.joinedPos||guestPos();
+  state.devices[pos]="已連接（正在傳送畫面）";
+  clog("電腦已確認收到影像"+(data.w?"（"+data.w+"×"+data.h+"）":""));
+  setPhase("streaming");
+  renderDevices("<b>電腦已收到畫面，正在傳送。</b>把手機架穩不用再碰它。");
+ }
+ if(data.type==="need-media"){
+  clog("主畫面還沒收到影像，重新傳送相機畫面");
+  c.mediaOk=false;
+  if(state.stream){
+   if(c.phase==="streaming"||c.phase==="calling"){
+    /* force a fresh media negotiation */
+    if(c.transport&&c.transport.indexOf("MQTT")===0){
+     c.phase="joined";mqttSendCamera(true);
+    }else{
+     try{if(state.call)state.call.close();}catch(e){}
+     state.call=null;c.phase="joined";placeGuestCall();
+    }
+   }else placeGuestCall();
+  }else{
+   guestSendCtrl({type:"camera",on:false});
+   startCamera();
+  }
+ }
+}
 function markGuestJoined(oldHost,transport){
  var c=state.conn,pos=c.joinedPos||guestPos();
  if((c.phase==="joined"||c.phase==="calling"||c.phase==="streaming")&&
@@ -6763,12 +7251,22 @@ function markGuestJoined(oldHost,transport){
  }else{
   mqttGuestStop();
  }
- c.oldHost=!!oldHost;
+ c.oldHost=!!oldHost;c.joinedAt=Date.now();c.mediaOk=false;
  state.devices[pos]="已連接（已加入主畫面，等待相機畫面）";
  setPhase("joined");
  renderDevices("<b>手機已加入電腦主畫面</b>（"+(pos==="front"?"正面":"後方")+
-  " · "+esc(deviceInfo())+"）。"+(state.stream?"正在傳送畫面…":"開啟相機後自動傳送畫面。"));
+  " · "+esc(deviceInfo())+"）。"+(state.stream
+   ?"正在傳送畫面，等電腦確認…":"正在自動開啟相機，開好就自動傳送。"));
+ guestSendCtrl({type:"camera",on:!!state.stream});
  if(state.stream)placeGuestCall();
+ else if(!c.autoCamTried){
+  /* joined -> open the camera and send without waiting for step 3;
+     if the browser still needs a tap for permission, the step-2
+     button remains the manual path and the status line says so */
+  c.autoCamTried=true;
+  clog("已加入，自動開啟相機並傳送");
+  startCamera();
+ }
 }
 function placeGuestCall(){
  var c=state.conn;
@@ -6776,8 +7274,10 @@ function placeGuestCall(){
  if(c.transport&&c.transport.indexOf("MQTT")===0){mqttSendCamera();return;}
  if(!state.peer||state.peer.destroyed)return;
  if(!state.stream){clog("相機未開，加入後等相機開啟再傳送");return;}
- if(c.phase==="calling"||c.phase==="streaming")return;
+ if(c.phase==="streaming")return;
+ if(c.phase==="calling"&&Date.now()-(c.callAt||0)<8000)return;
  var pos=c.joinedPos||guestPos();
+ c.callAt=Date.now();c.mediaOk=false;
  setPhase("calling");
  clog("建立影像通話 → "+c.hostId);
  var call;
@@ -6809,25 +7309,32 @@ function placeGuestCall(){
  }).catch(function(){});
  clearTimeout(guestTimers.call);
  guestTimers.call=setTimeout(function(){
-  if(state.conn.phase!=="calling")return;
-  clog("影像通話 15 秒未連上");
-  state.conn.error="畫面傳送逾時：手機與電腦請連同一個 Wi-Fi，關 VPN 後按「開始傳送到電腦」重試。";
+  if(state.conn.phase!=="calling"||state.conn.mediaOk)return;
+  clog("影像送出 12 秒，電腦仍未確認收到畫面");
+  try{if(state.call)state.call.close();}catch(e){}
+  state.call=null;
+  if((state.conn.callRetries||0)<2){
+   state.conn.callRetries=(state.conn.callRetries||0)+1;
+   clog("自動重新建立影像傳送（第 "+state.conn.callRetries+" 次）");
+   state.conn.phase="joined";placeGuestCall();return;
+  }
+  state.conn.error="畫面還沒傳到電腦：手機與電腦請連同一個 Wi-Fi，關 VPN 後按「開始傳送到電腦」重試。";
   setPhase("joined");
   var ph=$("uxPhStatus");
   if(ph){ph.className="ux-status warn";
-   ph.innerHTML="<b>已加入，但畫面還沒傳過去。</b>"+esc(state.conn.error);}
- },15000);
+   ph.innerHTML="<b>已加入，但電腦還沒收到畫面。</b>"+esc(state.conn.error);}
+ },12000);
  try{
   var pcx=call.peerConnection;
   if(pcx)pcx.addEventListener("iceconnectionstatechange",function(){
    var ice=pcx.iceConnectionState;
    clog("影像 ICE 狀態："+ice);
+   state.conn.media.ice=ice;renderDiag();
    if(ice==="connected"||ice==="completed"){
-    clearTimeout(guestTimers.call);
-    state.conn.streaming=true;
-    state.devices[pos]="已連接（正在傳送畫面）";
-    setPhase("streaming");
-    renderDevices("<b>正在傳送畫面到電腦。</b>把手機架穩不用再碰它。");
+    /* ICE up only proves a path exists; streaming waits for the
+       host's media-ok (first frames received) */
+    clog("影像 ICE 已連通，等電腦確認收到畫面");
+    syncConnUi();
    }else if(ice==="failed"){
     clearTimeout(guestTimers.call);
     state.conn.streaming=false;
@@ -6861,12 +7368,57 @@ function placeGuestCall(){
   }
  });
 }
-/* camera opened after joining -> start sending automatically */
+/* camera opened after joining -> start sending automatically;
+   camera switched mid-stream -> replaceTrack on the live sender */
 window.__onCameraReady=function(){
  clog("相機已開啟");
- if(state.conn.role==="guest"&&state.conn.phase==="joined")placeGuestCall();
+ var c=state.conn;
+ if(c.role==="guest"){
+  var tr=state.stream&&state.stream.getVideoTracks()[0];
+  var st=tr&&tr.getSettings?tr.getSettings():{};
+  guestSendCtrl({type:"camera",on:true,w:st.width||0,h:st.height||0});
+  if(c.phase==="joined")placeGuestCall();
+  else if(c.phase==="calling"||c.phase==="streaming"){
+   var replaced=false;
+   try{
+    var pc=activeMediaPc();
+    if(pc&&pc.getSenders&&tr){
+     var sender=pc.getSenders().filter(function(x){
+      return x.track&&x.track.kind==="video";})[0]||
+      pc.getSenders()[0];
+     if(sender&&sender.replaceTrack){
+      sender.replaceTrack(tr).then(function(){
+       clog("已把新相機畫面換到傳送中（replaceTrack）");
+       if(c.transport&&c.transport.indexOf("MQTT")===0)
+        mqttSendCamera(true);
+      }).catch(function(){});
+      replaced=true;
+     }
+    }
+   }catch(e){}
+   if(!replaced){c.phase="joined";placeGuestCall();}
+  }
+ }
  syncConnUi();
 };
+/* phone rotated upright but track stayed landscape -> reopen portrait */
+var orientTimer=null;
+function reopenPortraitIfNeeded(){
+ clearTimeout(orientTimer);
+ orientTimer=setTimeout(function(){
+  var c=state.conn;
+  if(!state.stream)return;
+  if(c.role!=="guest"&&window.innerWidth>900)return;
+  var tr=state.stream.getVideoTracks()[0];
+  var st=tr&&tr.getSettings?tr.getSettings():{};
+  if(window.innerHeight>=window.innerWidth&&st.width>st.height){
+   clog("手機已轉直向但影像仍橫向，重新開啟相機取直向畫面");
+   startCamera(); /* __onCameraReady replaceTracks / renegotiates */
+  }
+ },700);
+}
+window.addEventListener("orientationchange",reopenPortraitIfNeeded);
+window.addEventListener("resize",reopenPortraitIfNeeded);
 /* position change after joining -> tell the host */
 document.querySelectorAll("#placePicker button").forEach(function(b){
  b.addEventListener("click",function(){
@@ -7071,6 +7623,25 @@ function mqttHostMsg(sess,payload,chan){
  if(!m||m.v!==3)return;
  if(m.t==="hello"){mqttHostHello(sess,m,chan);return;}
  if(!sess.pc||m.gid!==sess.gid)return;
+ if(m.t==="reoffer"&&m.sdp){
+  /* phone opened/switched its camera after joining: the first answer
+     had no video track (inactive m-line), so accept the new offer */
+  clog("備援通道：收到手機重新協商 offer（相機畫面加入）");
+  sess.pc.setRemoteDescription({type:"offer",sdp:m.sdp}).then(function(){
+   sess.remoteSet=true;
+   sess.iceQueue.forEach(function(c){
+    sess.pc.addIceCandidate(c).catch(function(){});});
+   sess.iceQueue=[];
+   return sess.pc.createAnswer();
+  }).then(function(ans){
+   return sess.pc.setLocalDescription(ans).then(function(){
+    mqttSessSend(sess,sess.base+"/g/"+m.gid,JSON.stringify(
+     {v:3,t:"reanswer",gid:m.gid,sdp:ans.sdp}));
+    clog("備援通道：重新協商 answer 已送出");
+   });
+  }).catch(function(e){clog("備援通道重新協商失敗："+e.message);});
+  return;
+ }
  if(m.t==="answer"&&!sess.remoteSet){
   sess.remoteSet=true;
   sess.pc.setRemoteDescription({type:"answer",sdp:m.sdp}).then(function(){
@@ -7121,9 +7692,15 @@ function mqttHostHello(sess,m,chan){
    {v:3,t:"ice",gid:m.gid,cand:ev.candidate}));
  };
  pc.ontrack=function(ev){
-  clog("備援通道：手機影像串流已到達");
-  var stream=ev.streams&&ev.streams[0];
+  clog("備援通道：手機影像軌已到達（"+(ev.track?ev.track.kind:"?")+
+   "，muted="+(ev.track?ev.track.muted:"?")+"）");
+  var stream=(ev.streams&&ev.streams[0])||
+   (ev.track?new MediaStream([ev.track]):null);
   if(stream)onHostStream(stream,srcLabel);
+ };
+ pc.oniceconnectionstatechange=function(){
+  clog("備援通道主畫面 ICE 狀態："+pc.iceConnectionState);
+  state.conn.media.ice=pc.iceConnectionState;renderDiag();
  };
  pc.onconnectionstatechange=function(){
   var s=pc.connectionState;
@@ -7218,6 +7795,15 @@ function mqttGuestMsg(sess,payload,chan){
   else sess.iceQueue.push(m.cand);
   return;
  }
+ if(m.t==="reanswer"&&m.sdp&&sess.pc){
+  sess.pc.setRemoteDescription({type:"answer",sdp:m.sdp}).then(function(){
+   sess.renegotiating=false;sess.cameraInAnswer=true;
+   clog("備援通道：重新協商完成，相機畫面開始傳送，等電腦確認");
+  }).catch(function(e){
+   sess.renegotiating=false;
+   clog("備援通道 reanswer 處理失敗："+e.message);});
+  return;
+ }
  if(m.t!=="offer"||sess.offerId)return; /* first offer wins */
  sess.offerId=m.oid;sess.chan=chan;
  clog("備援通道：收到主畫面 offer（"+chan.broker.label+"），建立影像通道");
@@ -7227,7 +7813,8 @@ function mqttGuestMsg(sess,payload,chan){
   dc.onopen=function(){
    clog("備援通道資料通道已開啟，送出加入訊息");
    try{dc.send(JSON.stringify({type:"hello",v:CONN_PROTO,
-    position:sess.pos,ua:deviceInfo(),session:sess.code}));}catch(e){}
+    position:sess.pos,ua:deviceInfo(),session:sess.code,
+    camera:state.stream?"on":"off"}));}catch(e){}
    sess.ackTimer=setTimeout(function(){
     if(!sess.joined){
      clog("主畫面未回確認，仍視為已加入");
@@ -7237,6 +7824,7 @@ function mqttGuestMsg(sess,payload,chan){
   };
   dc.onmessage=function(e2){
    var d;try{d=JSON.parse(e2.data);}catch(e){return;}
+   guestCtrlData(d);
    if(d.type==="welcome"){
     clearTimeout(sess.ackTimer);
     clog("主畫面已確認加入（備援通道）");
@@ -7262,14 +7850,10 @@ function mqttGuestMsg(sess,payload,chan){
  pc.oniceconnectionstatechange=function(){
   var s=pc.iceConnectionState;
   clog("備援通道影像 ICE 狀態："+s);
+  state.conn.media.ice=s;renderDiag();
   if(s==="connected"||s==="completed"){
-   clearTimeout(sess.callTimer);
-   if(state.stream&&sess.cameraSent&&sess.joined){
-    state.conn.streaming=true;
-    state.devices[sess.pos]="已連接（正在傳送畫面）";
-    setPhase("streaming");
-    renderDevices("<b>正在傳送畫面到電腦（備援通道）。</b>把手機架穩不用再碰它。");
-   }
+   /* path exists; streaming still waits for host media-ok */
+   if(sess.cameraSent)clog("備援通道 ICE 已連通，等電腦確認收到畫面");
   }else if(s==="failed"){
    clearTimeout(sess.callTimer);
    state.conn.streaming=false;
@@ -7285,7 +7869,13 @@ function mqttGuestMsg(sess,payload,chan){
   sess.iceQueue.forEach(function(c){
    pc.addIceCandidate(c).catch(function(){});});
   sess.iceQueue=[];
-  if(state.stream)mqttAttachCamera(sess);
+  /* declare sendonly up front; without a track the answer m-line is
+     inactive and a later replaceTrack alone sends nothing, which is
+     why camera-after-join renegotiates (mqttGuestRenegotiate) */
+  var tr0=pc.getTransceivers()[0];
+  if(tr0)try{tr0.direction="sendonly";}catch(e){}
+  sess.cameraInAnswer=!!(state.stream&&mqttAttachCamera(sess));
+  clog("備援通道：answer 含相機畫面="+(sess.cameraInAnswer?"是":"否（相機未開，開好後重新協商）"));
   return pc.createAnswer();
  }).then(function(ans){
   return pc.setLocalDescription(ans).then(function(){
@@ -7310,6 +7900,7 @@ function mqttAttachCamera(sess){
   return t.receiver&&t.receiver.track&&t.receiver.track.kind==="video";
  })[0]||trs[0];
  if(!tr)return false;
+ try{tr.direction="sendonly";}catch(e){}
  tr.sender.replaceTrack(track).catch(function(){});
  try{
   var params=tr.sender.getParameters();
@@ -7330,33 +7921,63 @@ function mqttGuestJoined(sess,oldHost){
  markGuestJoined(oldHost,"MQTT · "+
   (sess.chan?sess.chan.broker.label.replace("MQTT · ",""):"備援通道"));
 }
-function mqttSendCamera(){
+function mqttSessSend(sess,topic,payload){
+ if(sess.chan&&sess.chan.send(topic,payload))return true;
+ for(var i=0;i<sess.clients.length;i++)
+  if(sess.clients[i].send(topic,payload))return true;
+ return false;
+}
+function mqttGuestRenegotiate(sess){
+ if(!sess||!sess.pc||sess.renegotiating)return;
+ if(!sess.clients.some(function(c){return c.ready;})){
+  clog("備援通道 signaling 已斷，無法重新協商");return;}
+ sess.renegotiating=true;
+ mqttAttachCamera(sess);
+ sess.pc.createOffer().then(function(offer){
+  return sess.pc.setLocalDescription(offer).then(function(){
+   mqttSessSend(sess,sess.base+"/h",JSON.stringify(
+    {v:3,t:"reoffer",gid:sess.gid,sdp:offer.sdp}));
+   clog("備援通道：已送重新協商 offer（相機畫面）");
+  });
+ }).catch(function(e){
+  sess.renegotiating=false;
+  clog("備援通道重新協商 offer 失敗："+e.message);
+ });
+ setTimeout(function(){sess.renegotiating=false;},8000);
+}
+function mqttSendCamera(force){
  var sess=mqttGuest,c=state.conn;
  if(!sess||!sess.pc){clog("備援通道尚未建立，無法傳送");return;}
  if(!state.stream){clog("相機未開，加入後等相機開啟再傳送");return;}
- if(c.phase==="calling"||c.phase==="streaming")return;
+ if(c.phase==="streaming"&&!force)return;
+ if(c.phase==="calling"&&!force&&Date.now()-(c.callAt||0)<8000)return;
+ c.callAt=Date.now();c.mediaOk=false;
  setPhase("calling");
- clog("備援通道：開始傳送相機畫面");
+ clog("備援通道：開始傳送相機畫面"+(force?"（重新傳送）":""));
  mqttAttachCamera(sess);
+ /* camera was not in the first answer (joined before camera opened)
+    or host asked again: replaceTrack alone cannot revive an inactive
+    m-line, renegotiate so the video actually flows */
+ if(!sess.cameraInAnswer||force)mqttGuestRenegotiate(sess);
  if(navigator.wakeLock)
   navigator.wakeLock.request("screen").then(function(lock){
    state.wakeLock=lock;
   }).catch(function(){});
  clearTimeout(sess.callTimer);
  sess.callTimer=setTimeout(function(){
-  if(state.conn.phase!=="calling")return;
-  clog("備援通道影像 15 秒未連上");
-  state.conn.error="畫面傳送逾時：手機與電腦請連同一個 Wi-Fi，關 VPN 後按「開始傳送到電腦」重試。";
+  if(state.conn.phase!=="calling"||state.conn.mediaOk)return;
+  clog("備援通道影像送出 12 秒，電腦仍未確認收到畫面");
+  if((state.conn.callRetries||0)<2){
+   state.conn.callRetries=(state.conn.callRetries||0)+1;
+   clog("自動重新協商影像（第 "+state.conn.callRetries+" 次）");
+   state.conn.phase="joined";mqttSendCamera(true);return;
+  }
+  state.conn.error="畫面還沒傳到電腦：手機與電腦請連同一個 Wi-Fi，關 VPN 後按「開始傳送到電腦」重試。";
   setPhase("joined");
- },15000);
- var ice=sess.pc.iceConnectionState;
- if(ice==="connected"||ice==="completed"){
-  clearTimeout(sess.callTimer);
-  c.streaming=true;
-  state.devices[sess.pos]="已連接（正在傳送畫面）";
-  setPhase("streaming");
-  renderDevices("<b>正在傳送畫面到電腦（備援通道）。</b>把手機架穩不用再碰它。");
- }
+  var ph=$("uxPhStatus");
+  if(ph){ph.className="ux-status warn";
+   ph.innerHTML="<b>已加入，但電腦還沒收到畫面。</b>"+esc(state.conn.error);}
+ },12000);
 }
 function mqttGuestStop(){
  var s=mqttGuest;if(!s)return;mqttGuest=null;
@@ -7390,6 +8011,8 @@ window.__connTest={normalizePin:normalizePin,peerIdFor:peerIdFor,
  phase:function(){return state.conn.phase;},log:function(){return connLog.slice();},
  channels:function(){return state.conn.channels||{};},
  transport:function(){return state.conn.transport||"";},
+ media:function(){return state.conn.media||{};},
+ mediaSummary:mediaSummaryText,
  mqttTopicBase:mqttTopicBase};
 clog("連接模組就緒（協定 v"+CONN_PROTO+"，"+deviceInfo()+"）");
 $("btnSyncFlash").addEventListener("click",function(){
@@ -8189,10 +8812,15 @@ window.addEventListener("resize",function(){ drawOverlay(state.lastLandmarks); }
      else box.hidden=true;
    }
    if(view==="phone"&&phStep===3){
-     if(connected()&&$("uxPhSend").textContent!=="已連接，正在傳送畫面"){
+     var ph3phase=(state.conn||{}).phase;
+     if(ph3phase==="streaming"){
        $("uxPhStatus").className="ux-status";
-       $("uxPhStatus").innerHTML="<b>已連上電腦，可以開始揮桿。</b>把手機架穩不用再碰它，球路和數據會出現在電腦畫面。";
-       $("uxPhSend").textContent="已連接，正在傳送畫面";
+       $("uxPhStatus").innerHTML="<b>電腦已收到畫面，可以開始揮桿。</b>把手機架穩不用再碰它，球路和數據會出現在電腦畫面。";
+       $("uxPhSend").textContent="已連接，電腦已收到畫面";
+     }else if(ph3phase==="calling"){
+       $("uxPhSend").textContent="影像傳送中，等電腦確認…";
+     }else if(ph3phase==="joined"){
+       $("uxPhSend").textContent=state.stream?"開始傳送到電腦":"已加入，正在開啟相機…";
      }
    }
    if(view==="sim" && connected() && simFrom==="pc"){
@@ -8759,9 +9387,14 @@ window.addEventListener("resize",function(){ drawOverlay(state.lastLandmarks); }
  var prevUx="";
  setInterval(function(){
    var ux=document.body.dataset.ux;
-   var on=connected();
+   var cc=state.conn||{};
+   var on=connected()||cc.phase==="joined"||cc.phase==="calling"||
+    cc.phase==="streaming";
    var capCls=on?"on":"";if(cap.className!==capCls)cap.className=capCls;
-   var capTxt=on?(window.innerWidth<=640?"已連接":"手機已連接"):(window.innerWidth<=640?"未連接":"手機未連接 · 點我連接");
+   var capTxt=cc.phase==="streaming"
+     ?(window.innerWidth<=640?"影像傳送中":"手機已連接 · 影像傳送中")
+     :on?(window.innerWidth<=640?"已加入 · 等影像":"手機已加入 · 等待影像")
+     :(window.innerWidth<=640?"未連接":"手機未連接 · 點我連接");
    if($("capTxt").textContent!==capTxt)$("capTxt").textContent=capTxt;
    if(ux==="gate" && prevUx!=="gate"){ landing(); }
    if(ux!=="sim"){ document.body.classList.remove("landing"); }
@@ -11814,8 +12447,12 @@ if(ph3){
  sendBtn.parentNode.insertBefore(stopBtn,sendBtn.nextSibling);
  stopBtn.addEventListener("click",function(){
   try{if(state.call)state.call.close();}catch(e){}
+  try{if(typeof mqttGuestStop==="function")mqttGuestStop();}catch(e){}
   try{if(state.peer)state.peer.destroy();}catch(e){}
   state.call=null;state.peer=null;
+  if(state.conn){state.conn.streaming=false;state.conn.mediaOk=false;
+   state.conn.transport="";state.conn.autoCamTried=false;
+   if(typeof setPhase==="function")setPhase("idle");}
   if(state.wakeLock){try{state.wakeLock.release();}catch(e){}state.wakeLock=null;}
   if(state.devices){state.devices.back="未連接";state.devices.front="未連接";}
   var st=$("uxPhStatus");
@@ -11830,7 +12467,10 @@ if(ph3){
   var st=window.__camSettings||{};
   var res=window.__videoRes||(st.width?st.width+"×"+st.height:"—");
   var fps=window.__videoFps?Math.round(window.__videoFps):(st.frameRate?Math.round(st.frameRate):0);
+  var land=st.width&&st.height&&st.width>st.height;
   setText("phMeta","即時畫面 · 影像 "+res+(fps?" · 實際速度 "+fps+" 格/秒":"")+
+   (land?" · 現在是橫向，請把手機轉直向架好，全身才入鏡"
+        :" · 直向取景，全身入鏡")+
    "（即時畫面通常每秒 30 或 60 格，不是慢動作）");
  },700);
 }
@@ -13033,6 +13673,7 @@ function syncStatus(){
  var c=state.conn||{};
  var ready=streaming||roles.length||c.phase==="waiting"||c.phase==="joined";
  var st=streaming?"已連接 · 相機正在傳送畫面"
+   :(c.phase==="joined"||c.phase==="calling")?"手機已加入 · 等待影像"
    :roles.length?"手機已加入 · 等待相機畫面"
    :c.phase==="failed"?"通道建立失敗，點我重試"
    :c.phase==="loading"||c.phase==="registering"?"通道建立中，先不要掃…"
@@ -13054,6 +13695,7 @@ function syncStatus(){
  zone.classList.toggle("on",roles.length>0);
  if($("actQrSt").textContent!==st)$("actQrSt").textContent=st;
  var dev=streaming?"手機已連接 · 正在傳送畫面"
+   :(c.phase==="joined"||c.phase==="calling")?"手機已加入 · 等待影像"
    :roles.length?"手機已加入 · 等待畫面"
    :c.phase==="failed"?"手機未連接 · 通道建立失敗，點 QR 區重試"
    :c.phase==="loading"||c.phase==="registering"?"手機未連接 · 通道建立中"
@@ -13151,11 +13793,21 @@ function enterRange(course){
  }
  if(document.body.dataset.ux!=="sim")menuGo("sim");
  var bd=document.body;
- if(connectedRoles().length||bd.classList.contains("playing")){
+ var cc=state.conn||{};
+ var phoneIn=connectedRoles().length||cc.phase==="joined"||
+  cc.phase==="calling"||cc.phase==="streaming";
+ if(phoneIn||bd.classList.contains("playing")){
   bd.classList.remove("landing");bd.classList.add("playing");
   var chip=$("uxChip");
-  if(chip&&connectedRoles().length){
-   chip.innerHTML="<b>手機已連接</b> · 揮桿後球就會自動飛出";chip.hidden=false;
+  if(chip&&phoneIn){
+   chip.innerHTML=cc.phase==="streaming"
+    ?"<b>手機已連接 · 影像傳送中</b> · 揮桿後球就會自動飛出"
+    :"<b>手機已加入 · 等待影像</b> · 畫面到達後左下角會出現即時影像";
+   chip.hidden=false;
+  }
+  if(cc.streaming){var th=$("phoneThumb");if(th)th.hidden=false;}
+  else if(cc.phase==="joined"||cc.phase==="calling"){
+   var mw=$("mediaWait");if(mw)mw.hidden=false;
   }
  }else{
   bd.classList.add("landing");bd.classList.remove("playing");
